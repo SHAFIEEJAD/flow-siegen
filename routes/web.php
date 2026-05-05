@@ -1,7 +1,54 @@
 <?php
 
+use App\Http\Controllers\Auth\GuestParticipantSessionController;
+use App\Http\Controllers\Auth\ParticipantAuthenticatedSessionController;
+use App\Http\Controllers\Admin\FacilitatorController;
+use App\Http\Controllers\ProfileController;
+use App\Models\User;
 use Illuminate\Support\Facades\Route;
+use Inertia\Inertia;
 
-Route::get('/', function () {
-    return view('welcome');
+Route::redirect('/', '/login');
+
+Route::middleware(['auth:web', 'role:'.User::TYPE_SUPER_ADMIN.','.User::TYPE_FACILITATOR])->group(function () {
+    Route::redirect('/dashboard', '/admin/dashboard')->name('dashboard');
+
+    Route::prefix('admin')->name('admin.')->group(function () {
+        Route::get('dashboard', fn () => Inertia::render('Admin/Dashboard'))->name('dashboard');
+        Route::get('workshops', fn () => Inertia::render('Admin/Workshops/Index'))->name('workshops.index');
+        Route::get('organizations', fn () => Inertia::render('Admin/Organizations/Index'))->name('organizations.index');
+        Route::get('participants', fn () => Inertia::render('Admin/Participants/Index'))->name('participants.index');
+        Route::get('attendance', fn () => Inertia::render('Admin/Attendance/Index'))->name('attendance.index');
+        Route::get('curricula', fn () => Inertia::render('Admin/Curricula/Index'))->name('curricula.index');
+        Route::get('feedback', fn () => Inertia::render('Admin/Feedback/Index'))->name('feedback.index');
+        Route::get('quizzes', fn () => Inertia::render('Admin/Quizzes/Index'))->name('quizzes.index');
+        Route::get('equipment', fn () => Inertia::render('Admin/Equipment/Index'))->name('equipment.index');
+        Route::get('reports', fn () => Inertia::render('Admin/Reports/Index'))->name('reports.index');
+
+        Route::middleware('role:'.User::TYPE_SUPER_ADMIN)->group(function () {
+            Route::resource('facilitators', FacilitatorController::class)->except('show');
+        });
+    });
+
+    Route::get('/profile', [ProfileController::class, 'edit'])->name('profile.edit');
+    Route::patch('/profile', [ProfileController::class, 'update'])->name('profile.update');
+    Route::delete('/profile', [ProfileController::class, 'destroy'])->name('profile.destroy');
 });
+
+Route::middleware('guest:participant')->prefix('participant')->name('participant.')->group(function () {
+    Route::get('login', [ParticipantAuthenticatedSessionController::class, 'create'])->name('login');
+    Route::post('login', [ParticipantAuthenticatedSessionController::class, 'store'])->name('login.store');
+    Route::get('guest', [GuestParticipantSessionController::class, 'create'])->name('guest.create');
+    Route::post('guest', [GuestParticipantSessionController::class, 'store'])->name('guest.store');
+});
+
+Route::middleware('participant.auth')->prefix('participant')->name('participant.')->group(function () {
+    Route::get('dashboard', fn () => Inertia::render('Participant/Dashboard'))->name('dashboard');
+    Route::get('feedback', fn () => Inertia::render('Participant/Feedback/Index'))->name('feedback.index');
+    Route::get('quizzes', fn () => Inertia::render('Participant/Quizzes/Index'))->name('quizzes.index');
+    Route::get('equipment-issues', fn () => Inertia::render('Participant/EquipmentIssues/Index'))->name('equipment-issues.index');
+    Route::get('badges', fn () => Inertia::render('Participant/Badges/Index'))->name('badges.index');
+    Route::post('logout', [ParticipantAuthenticatedSessionController::class, 'destroy'])->name('logout');
+});
+
+require __DIR__.'/auth.php';

@@ -15,11 +15,28 @@ class DatabaseSeeder extends Seeder
      */
     public function run(): void
     {
-        // User::factory(10)->create();
+        User::updateOrCreate([
+            'email' => 'superadmin@flow-siegen.de',
+        ], [
+            'name' => 'FLOW Super Admin',
+            'first_name' => 'FLOW',
+            'last_name' => 'Super Admin',
+            'password' => 'FlowSuper-123',
+            'type' => User::TYPE_SUPER_ADMIN,
+            'is_active' => true,
+            'email_verified_at' => now(),
+        ]);
 
-        User::factory()->create([
-            'name' => 'Test User',
-            'email' => 'test@example.com',
+        User::updateOrCreate([
+            'email' => 'user@flow-siegen.de',
+        ], [
+            'name' => 'FLOW Facilitator',
+            'first_name' => 'FLOW',
+            'last_name' => 'Facilitator',
+            'password' => 'FlowUser-123',
+            'type' => User::TYPE_FACILITATOR,
+            'is_active' => true,
+            'email_verified_at' => now(),
         ]);
     }
 }

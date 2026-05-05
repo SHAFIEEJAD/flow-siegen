@@ -1,0 +1,20 @@
+<script setup>
+import ParticipantLayout from '../../../Layouts/ParticipantLayout.vue';
+
+defineOptions({
+    layout: ParticipantLayout,
+});
+</script>
+
+<template>
+    <section class="space-y-5">
+        <div>
+            <p class="text-sm font-medium text-teal-700">Participant</p>
+            <h1 class="text-2xl font-semibold">Equipment issues</h1>
+        </div>
+
+        <div class="rounded-lg border border-zinc-200 p-6 text-sm text-zinc-500">
+            Equipment issue reports will live here.
+        </div>
+    </section>
+</template>
