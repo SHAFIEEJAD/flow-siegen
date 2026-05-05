@@ -14,7 +14,7 @@ const navigation = [
     { label: 'Quizzes', href: '/admin/quizzes' },
     { label: 'Equipment', href: '/admin/equipment' },
     { label: 'Reports', href: '/admin/reports' },
-    { label: 'Facilitators', href: '/admin/facilitators', requiresSuperAdmin: true },
+    { label: 'Staff users', href: '/admin/facilitators', requiresSuperAdmin: true },
 ];
 
 const currentPath = typeof window !== 'undefined' ? window.location.pathname : '';
