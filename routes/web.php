@@ -3,6 +3,7 @@
 use App\Http\Controllers\Auth\GuestParticipantSessionController;
 use App\Http\Controllers\Auth\ParticipantAuthenticatedSessionController;
 use App\Http\Controllers\Admin\FacilitatorController;
+use App\Http\Controllers\Admin\TopicController;
 use App\Http\Controllers\ProfileController;
 use App\Models\User;
 use Illuminate\Support\Facades\Route;
@@ -19,6 +20,7 @@ Route::middleware(['auth:web', 'role:'.User::TYPE_SUPER_ADMIN.','.User::TYPE_FAC
         Route::get('organizations', fn () => Inertia::render('Admin/Organizations/Index'))->name('organizations.index');
         Route::get('participants', fn () => Inertia::render('Admin/Participants/Index'))->name('participants.index');
         Route::get('attendance', fn () => Inertia::render('Admin/Attendance/Index'))->name('attendance.index');
+        Route::resource('topics', TopicController::class)->except('show');
         Route::get('curricula', fn () => Inertia::render('Admin/Curricula/Index'))->name('curricula.index');
         Route::get('feedback', fn () => Inertia::render('Admin/Feedback/Index'))->name('feedback.index');
         Route::get('quizzes', fn () => Inertia::render('Admin/Quizzes/Index'))->name('quizzes.index');

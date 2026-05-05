@@ -1,0 +1,58 @@
+<script setup>
+import InputError from '@/Components/InputError.vue';
+import InputLabel from '@/Components/InputLabel.vue';
+import PrimaryButton from '@/Components/PrimaryButton.vue';
+import TextInput from '@/Components/TextInput.vue';
+import AdminLayout from '@/Layouts/AdminLayout.vue';
+import { Link, useForm } from '@inertiajs/vue3';
+
+defineOptions({
+    layout: AdminLayout,
+});
+
+const form = useForm({
+    title: '',
+    description: '',
+});
+
+const submit = () => {
+    form.post(route('admin.topics.store'));
+};
+</script>
+
+<template>
+    <section class="max-w-2xl space-y-5">
+        <div>
+            <p class="text-sm font-medium text-teal-700">Workshop knowledge base</p>
+            <h1 class="text-2xl font-semibold text-zinc-950">Add topic</h1>
+        </div>
+
+        <form class="space-y-4 rounded-lg border border-zinc-200 bg-white p-5" @submit.prevent="submit">
+            <div>
+                <InputLabel for="title" value="Title" />
+                <TextInput id="title" v-model="form.title" class="mt-1 block w-full" required autofocus />
+                <InputError class="mt-2" :message="form.errors.title" />
+            </div>
+
+            <div>
+                <InputLabel for="description" value="Description" />
+                <textarea
+                    id="description"
+                    v-model="form.description"
+                    rows="5"
+                    class="mt-1 block w-full rounded-md border-zinc-300 shadow-sm focus:border-indigo-500 focus:ring-indigo-500"
+                ></textarea>
+                <InputError class="mt-2" :message="form.errors.description" />
+            </div>
+
+            <div class="flex justify-end gap-3 pt-2">
+                <Link :href="route('admin.topics.index')" class="rounded-md border border-zinc-300 px-3 py-2 text-sm font-medium text-zinc-700">
+                    Cancel
+                </Link>
+                <PrimaryButton :class="{ 'opacity-25': form.processing }" :disabled="form.processing">
+                    Create
+                </PrimaryButton>
+            </div>
+        </form>
+    </section>
+</template>
