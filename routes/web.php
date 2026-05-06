@@ -3,8 +3,10 @@
 use App\Http\Controllers\Auth\GuestParticipantSessionController;
 use App\Http\Controllers\Auth\ParticipantAuthenticatedSessionController;
 use App\Http\Controllers\Admin\BadgeController;
+use App\Http\Controllers\Admin\CurriculumController;
 use App\Http\Controllers\Admin\EquipmentController;
 use App\Http\Controllers\Admin\FacilitatorController;
+use App\Http\Controllers\Admin\OrganizationController;
 use App\Http\Controllers\Admin\TopicController;
 use App\Http\Controllers\ProfileController;
 use App\Models\User;
@@ -19,11 +21,11 @@ Route::middleware(['auth:web', 'role:'.User::TYPE_SUPER_ADMIN.','.User::TYPE_FAC
     Route::prefix('admin')->name('admin.')->group(function () {
         Route::get('dashboard', fn () => Inertia::render('Admin/Dashboard'))->name('dashboard');
         Route::get('workshops', fn () => Inertia::render('Admin/Workshops/Index'))->name('workshops.index');
-        Route::get('organizations', fn () => Inertia::render('Admin/Organizations/Index'))->name('organizations.index');
+        Route::resource('organizations', OrganizationController::class)->except('show');
         Route::get('participants', fn () => Inertia::render('Admin/Participants/Index'))->name('participants.index');
         Route::get('attendance', fn () => Inertia::render('Admin/Attendance/Index'))->name('attendance.index');
         Route::resource('topics', TopicController::class)->except('show');
-        Route::get('curricula', fn () => Inertia::render('Admin/Curricula/Index'))->name('curricula.index');
+        Route::resource('curricula', CurriculumController::class)->except('show');
         Route::get('feedback', fn () => Inertia::render('Admin/Feedback/Index'))->name('feedback.index');
         Route::get('quizzes', fn () => Inertia::render('Admin/Quizzes/Index'))->name('quizzes.index');
         Route::resource('equipment', EquipmentController::class)->except('show');

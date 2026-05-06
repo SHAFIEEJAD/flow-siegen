@@ -40,6 +40,7 @@ class DatabaseSeeder extends Seeder
         ]);
 
         $this->call(TopicSeeder::class);
+        $this->call(OrganizationSeeder::class);
         $this->call(EquipmentSeeder::class);
         $this->call(BadgeSeeder::class);
     }

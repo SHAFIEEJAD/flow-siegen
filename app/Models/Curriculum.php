@@ -16,6 +16,8 @@ class Curriculum extends Model
         'target_age_max',
         'material_type',
         'material_link',
+        'file_path',
+        'is_file_based',
         'difficulty_level',
         'estimated_duration',
         'is_pre_workshop',
@@ -29,6 +31,7 @@ class Curriculum extends Model
         return [
             'is_pre_workshop' => 'boolean',
             'is_post_workshop' => 'boolean',
+            'is_file_based' => 'boolean',
         ];
     }
 
