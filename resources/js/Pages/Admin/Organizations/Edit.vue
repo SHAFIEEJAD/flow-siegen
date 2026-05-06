@@ -4,7 +4,7 @@ import InputLabel from '@/Components/InputLabel.vue';
 import PrimaryButton from '@/Components/PrimaryButton.vue';
 import TextInput from '@/Components/TextInput.vue';
 import AdminLayout from '@/Layouts/AdminLayout.vue';
-import { Link, useForm } from '@inertiajs/vue3';
+import { Head, Link, useForm } from '@inertiajs/vue3';
 
 defineOptions({
     layout: AdminLayout,
@@ -39,6 +39,8 @@ const submit = () => {
 </script>
 
 <template>
+    <Head title="Edit Organization" />
+
     <section class="max-w-3xl space-y-5">
         <div>
             <p class="text-sm font-medium text-teal-700">Partners</p>

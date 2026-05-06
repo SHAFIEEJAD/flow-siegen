@@ -1,6 +1,6 @@
 <script setup>
 import AdminLayout from '@/Layouts/AdminLayout.vue';
-import { Link, useForm } from '@inertiajs/vue3';
+import { Head, Link, useForm } from '@inertiajs/vue3';
 
 defineOptions({
     layout: AdminLayout,
@@ -35,6 +35,8 @@ const destroy = (item) => {
 </script>
 
 <template>
+    <Head title="Equipment" />
+
     <section class="space-y-5">
         <div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
             <div>

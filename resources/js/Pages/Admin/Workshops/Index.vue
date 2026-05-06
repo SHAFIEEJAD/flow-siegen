@@ -1,4 +1,5 @@
 <script setup>
+import { Head } from '@inertiajs/vue3';
 import AdminLayout from '../../../Layouts/AdminLayout.vue';
 
 defineOptions({
@@ -7,6 +8,8 @@ defineOptions({
 </script>
 
 <template>
+    <Head title="Workshops" />
+
     <section class="space-y-5">
         <div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
             <div>

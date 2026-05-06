@@ -1,6 +1,6 @@
 <script setup>
 import AdminLayout from '@/Layouts/AdminLayout.vue';
-import { Link } from '@inertiajs/vue3';
+import { Head, Link } from '@inertiajs/vue3';
 
 defineOptions({
     layout: AdminLayout,
@@ -15,6 +15,8 @@ defineProps({
 </script>
 
 <template>
+    <Head title="Staff Users" />
+
     <section class="space-y-5">
         <div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
             <div>

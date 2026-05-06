@@ -34,6 +34,7 @@ Follow these rules when generating or editing code.
 - Keep pages clean and presentation-ready.
 - The interfaces must be tablet-friendly and responsive.
 - Avoid unnecessary frontend libraries unless requested.
+- Every Inertia page component in `resources/js/Pages` must set a browser tab title with `<Head title="Page Title" />`, so the final title renders as `Page Title - FLOW Siegen`; partial components do not need their own `<Head>`.
 
 ## Database Rules
 

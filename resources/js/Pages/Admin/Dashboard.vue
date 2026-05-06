@@ -1,4 +1,5 @@
 <script setup>
+import { Head } from '@inertiajs/vue3';
 import AdminLayout from '../../Layouts/AdminLayout.vue';
 
 defineOptions({
@@ -23,6 +24,8 @@ const workAreas = [
 </script>
 
 <template>
+    <Head title="Admin Dashboard" />
+
     <section class="space-y-6">
         <div class="flex flex-col gap-2">
             <p class="text-sm font-medium text-teal-700">Admin dashboard</p>

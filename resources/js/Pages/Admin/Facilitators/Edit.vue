@@ -5,7 +5,7 @@ import InputLabel from '@/Components/InputLabel.vue';
 import PrimaryButton from '@/Components/PrimaryButton.vue';
 import TextInput from '@/Components/TextInput.vue';
 import AdminLayout from '@/Layouts/AdminLayout.vue';
-import { Link, useForm } from '@inertiajs/vue3';
+import { Head, Link, useForm } from '@inertiajs/vue3';
 
 defineOptions({
     layout: AdminLayout,
@@ -73,6 +73,8 @@ const destroy = () => {
 </script>
 
 <template>
+    <Head title="Edit Staff User" />
+
     <section class="max-w-2xl space-y-5">
         <div>
             <p class="text-sm font-medium text-teal-700">Super admin</p>

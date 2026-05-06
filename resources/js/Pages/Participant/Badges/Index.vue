@@ -1,4 +1,5 @@
 <script setup>
+import { Head } from '@inertiajs/vue3';
 import ParticipantLayout from '../../../Layouts/ParticipantLayout.vue';
 
 defineOptions({
@@ -7,6 +8,8 @@ defineOptions({
 </script>
 
 <template>
+    <Head title="Participant Badges" />
+
     <section class="space-y-5">
         <div>
             <p class="text-sm font-medium text-teal-700">Participant</p>

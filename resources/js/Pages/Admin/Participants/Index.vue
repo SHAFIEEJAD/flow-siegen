@@ -1,4 +1,5 @@
 <script setup>
+import { Head } from '@inertiajs/vue3';
 import AdminLayout from '../../../Layouts/AdminLayout.vue';
 
 defineOptions({
@@ -7,6 +8,8 @@ defineOptions({
 </script>
 
 <template>
+    <Head title="Participants" />
+
     <section class="space-y-5">
         <div>
             <p class="text-sm font-medium text-teal-700">Admin</p>
