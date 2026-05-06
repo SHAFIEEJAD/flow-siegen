@@ -1,0 +1,341 @@
+<?php
+
+namespace App\Http\Controllers\Admin;
+
+use App\Http\Controllers\Controller;
+use App\Models\Badge;
+use App\Models\Curriculum;
+use App\Models\Equipment;
+use App\Models\FeedbackQuestion;
+use App\Models\Organization;
+use App\Models\Topic;
+use App\Models\User;
+use App\Models\Workshop;
+use App\Models\WorkshopBadge;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
+use Illuminate\Support\Str;
+use Illuminate\Validation\Rule;
+use Inertia\Inertia;
+use Inertia\Response;
+
+class WorkshopController extends Controller
+{
+    public function index(): Response
+    {
+        return Inertia::render('Admin/Workshops/Index', [
+            'workshops' => Workshop::query()
+                ->with(['organization:id,name,type', 'creator:id,name,email'])
+                ->withCount(['facilitators', 'topics', 'curricula', 'equipment', 'badges', 'feedbackQuestions', 'participants'])
+                ->latest('workshop_date')
+                ->latest()
+                ->get()
+                ->map(fn (Workshop $workshop) => [
+                    ...$workshop->toArray(),
+                    'workshop_date' => $workshop->workshop_date?->toDateString(),
+                    'starting_time' => $this->timePayload($workshop->starting_time),
+                    'ending_time' => $this->timePayload($workshop->ending_time),
+                ]),
+        ]);
+    }
+
+    public function create(): Response
+    {
+        return Inertia::render('Admin/Workshops/Create', [
+            ...$this->formOptions(),
+            'relatedWorkshops' => $this->relatedWorkshopOptions(),
+        ]);
+    }
+
+    public function store(Request $request): RedirectResponse
+    {
+        $validated = $this->validatedWorkshop($request);
+
+        $workshop = Workshop::create($validated['workshop'] + [
+            'created_by' => $request->user()?->id,
+        ]);
+
+        $this->syncRelations($workshop, $validated);
+
+        return redirect()->route('admin.workshops.index');
+    }
+
+    public function edit(Workshop $workshop): Response
+    {
+        $workshop->load(['facilitators', 'topics', 'curricula', 'equipment', 'badges', 'feedbackQuestions']);
+
+        return Inertia::render('Admin/Workshops/Edit', [
+            ...$this->formOptions(),
+            'relatedWorkshops' => $this->relatedWorkshopOptions($workshop),
+            'workshop' => [
+                ...$workshop->only([
+                    'id',
+                    'organization_id',
+                    'group_type_id',
+                    'related_workshop_id',
+                    'title',
+                    'description',
+                    'workshop_location',
+                    'is_dynamic_feedback',
+                    'expected_participants_count',
+                    'actual_participants_count',
+                    'received_feedback_count',
+                    'indoor_or_outdoor',
+                    'power_available',
+                    'toilet_available',
+                    'wifi_available',
+                    'weather_condition',
+                    'bus_parking_condition',
+                ]),
+                'workshop_date' => $workshop->workshop_date?->toDateString(),
+                'starting_time' => $this->timePayload($workshop->starting_time),
+                'ending_time' => $this->timePayload($workshop->ending_time),
+                'facilitator_assignments' => $this->facilitatorAssignments($workshop),
+                'topic_ids' => $workshop->topics->pluck('id')->all(),
+                'curriculum_ids' => $workshop->curricula->pluck('id')->all(),
+                'equipment_ids' => $workshop->equipment->pluck('id')->all(),
+                'badge_ids' => $workshop->badges->pluck('id')->all(),
+                'feedback_question_ids' => $workshop->feedbackQuestions->pluck('id')->all(),
+            ],
+        ]);
+    }
+
+    public function update(Request $request, Workshop $workshop): RedirectResponse
+    {
+        $validated = $this->validatedWorkshop($request);
+
+        $workshop->update($validated['workshop']);
+        $this->syncRelations($workshop, $validated);
+
+        return redirect()->route('admin.workshops.index');
+    }
+
+    public function destroy(Workshop $workshop): RedirectResponse
+    {
+        $workshop->delete();
+
+        return redirect()->route('admin.workshops.index');
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function formOptions(): array
+    {
+        return [
+            'organizations' => Organization::query()
+                ->orderBy('name')
+                ->get(['id', 'name', 'type']),
+            'facilitators' => User::query()
+                ->where('type', User::TYPE_FACILITATOR)
+                ->where('is_active', true)
+                ->orderBy('name')
+                ->get(['id', 'name', 'email']),
+            'topics' => Topic::query()
+                ->orderBy('title')
+                ->get(['id', 'title']),
+            'curricula' => Curriculum::query()
+                ->orderBy('title')
+                ->get(['id', 'title', 'version', 'difficulty_level']),
+            'equipment' => Equipment::query()
+                ->orderBy('name')
+                ->get(['id', 'name', 'type', 'status']),
+            'badges' => Badge::query()
+                ->where('is_workshop_badge', true)
+                ->orderBy('title')
+                ->get(['id', 'title', 'points']),
+            'feedbackQuestions' => FeedbackQuestion::query()
+                ->orderBy('title')
+                ->get()
+                ->map(fn (FeedbackQuestion $question) => [
+                    'id' => $question->id,
+                    'title' => $question->title,
+                    'question_type' => $this->feedbackQuestionType($question),
+                ]),
+            'locationOptions' => $this->locationOptions(),
+        ];
+    }
+
+    /**
+     * @return \Illuminate\Database\Eloquent\Collection<int, Workshop>
+     */
+    private function relatedWorkshopOptions(?Workshop $currentWorkshop = null)
+    {
+        return Workshop::query()
+            ->when($currentWorkshop, fn ($query) => $query->whereKeyNot($currentWorkshop->id))
+            ->orderByDesc('workshop_date')
+            ->orderBy('title')
+            ->get(['id', 'title', 'workshop_date'])
+            ->map(fn (Workshop $workshop) => [
+                'id' => $workshop->id,
+                'title' => $workshop->title,
+                'workshop_date' => $workshop->workshop_date?->toDateString(),
+            ]);
+    }
+
+    /**
+     * @return array<int, array{value: string, label: string}>
+     */
+    private function locationOptions(): array
+    {
+        return [
+            ['value' => 'indoor', 'label' => 'Indoor'],
+            ['value' => 'outdoor', 'label' => 'Outdoor'],
+            ['value' => 'hybrid', 'label' => 'Indoor and outdoor'],
+        ];
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function validatedWorkshop(Request $request): array
+    {
+        $validated = $request->validate([
+            'organization_id' => ['required', 'exists:organizations,id'],
+            'group_type_id' => ['nullable', 'integer'],
+            'related_workshop_id' => ['nullable', 'exists:workshops,id'],
+            'title' => ['required', 'string', 'max:255'],
+            'description' => ['nullable', 'string'],
+            'workshop_location' => ['nullable', 'string', 'max:255'],
+            'workshop_date' => ['nullable', 'date'],
+            'starting_time' => ['nullable', 'date_format:H:i'],
+            'ending_time' => ['nullable', 'date_format:H:i', 'after:starting_time'],
+            'is_dynamic_feedback' => ['boolean'],
+            'expected_participants_count' => ['nullable', 'integer', 'min:0'],
+            'actual_participants_count' => ['nullable', 'integer', 'min:0'],
+            'received_feedback_count' => ['nullable', 'integer', 'min:0'],
+            'indoor_or_outdoor' => ['nullable', Rule::in(collect($this->locationOptions())->pluck('value')->all())],
+            'power_available' => ['boolean'],
+            'toilet_available' => ['boolean'],
+            'wifi_available' => ['boolean'],
+            'weather_condition' => ['nullable', 'string', 'max:255'],
+            'bus_parking_condition' => ['nullable', 'string'],
+            'facilitator_assignments' => ['array'],
+            'facilitator_assignments.*.facilitator_id' => ['required', 'exists:users,id'],
+            'facilitator_assignments.*.selected' => ['boolean'],
+            'facilitator_assignments.*.role_in_workshop' => ['nullable', 'string', 'max:255'],
+            'topic_ids' => ['array'],
+            'topic_ids.*' => ['exists:topics,id'],
+            'curriculum_ids' => ['array'],
+            'curriculum_ids.*' => ['exists:curricula,id'],
+            'equipment_ids' => ['array'],
+            'equipment_ids.*' => ['exists:equipment,id'],
+            'badge_ids' => ['array'],
+            'badge_ids.*' => ['exists:badges,id'],
+            'feedback_question_ids' => ['array'],
+            'feedback_question_ids.*' => ['exists:feedback_questions,id'],
+        ]);
+
+        return [
+            'workshop' => collect($validated)->only([
+                'organization_id',
+                'group_type_id',
+                'related_workshop_id',
+                'title',
+                'description',
+                'workshop_location',
+                'workshop_date',
+                'starting_time',
+                'ending_time',
+                'is_dynamic_feedback',
+                'expected_participants_count',
+                'actual_participants_count',
+                'received_feedback_count',
+                'indoor_or_outdoor',
+                'power_available',
+                'toilet_available',
+                'wifi_available',
+                'weather_condition',
+                'bus_parking_condition',
+            ])->all(),
+            'facilitator_assignments' => $validated['facilitator_assignments'] ?? [],
+            'topic_ids' => $validated['topic_ids'] ?? [],
+            'curriculum_ids' => $validated['curriculum_ids'] ?? [],
+            'equipment_ids' => $validated['equipment_ids'] ?? [],
+            'badge_ids' => $validated['badge_ids'] ?? [],
+            'feedback_question_ids' => ($validated['is_dynamic_feedback'] ?? false) ? ($validated['feedback_question_ids'] ?? []) : [],
+        ];
+    }
+
+    /**
+     * @param  array<string, mixed>  $validated
+     */
+    private function syncRelations(Workshop $workshop, array $validated): void
+    {
+        $workshop->facilitators()->sync(
+            collect($validated['facilitator_assignments'])
+                ->filter(fn (array $assignment) => (bool) ($assignment['selected'] ?? false))
+                ->mapWithKeys(fn (array $assignment) => [
+                    $assignment['facilitator_id'] => [
+                        'role_in_workshop' => $assignment['role_in_workshop'] ?? null,
+                    ],
+                ])
+                ->all()
+        );
+
+        $workshop->topics()->sync($validated['topic_ids']);
+        $workshop->curricula()->sync($validated['curriculum_ids']);
+        $workshop->equipment()->sync($validated['equipment_ids']);
+        $workshop->feedbackQuestions()->sync($validated['feedback_question_ids']);
+        $this->syncBadges($workshop, $validated['badge_ids']);
+    }
+
+    /**
+     * @param  list<int>  $badgeIds
+     */
+    private function syncBadges(Workshop $workshop, array $badgeIds): void
+    {
+        $existing = $workshop->workshopBadges()->get()->keyBy('badge_id');
+
+        $workshop->workshopBadges()
+            ->whereNotIn('badge_id', $badgeIds)
+            ->delete();
+
+        collect($badgeIds)
+            ->reject(fn (int|string $badgeId) => $existing->has((int) $badgeId))
+            ->each(fn (int|string $badgeId) => WorkshopBadge::create([
+                'workshop_id' => $workshop->id,
+                'badge_id' => (int) $badgeId,
+                'guid' => (string) Str::uuid(),
+            ]));
+    }
+
+    /**
+     * @return list<array{facilitator_id: int, selected: bool, role_in_workshop: ?string}>
+     */
+    private function facilitatorAssignments(Workshop $workshop): array
+    {
+        $assigned = $workshop->facilitators->keyBy('id');
+
+        return User::query()
+            ->where('type', User::TYPE_FACILITATOR)
+            ->where('is_active', true)
+            ->orderBy('name')
+            ->get(['id'])
+            ->map(fn (User $facilitator) => [
+                'facilitator_id' => $facilitator->id,
+                'selected' => $assigned->has($facilitator->id),
+                'role_in_workshop' => $assigned->get($facilitator->id)?->pivot?->role_in_workshop,
+            ])
+            ->values()
+            ->all();
+    }
+
+    private function feedbackQuestionType(FeedbackQuestion $question): string
+    {
+        if ($question->is_range) {
+            return 'Range';
+        }
+
+        if ($question->is_text) {
+            return 'Text';
+        }
+
+        return 'Boolean';
+    }
+
+    private function timePayload(?string $time): ?string
+    {
+        return $time ? Str::of($time)->substr(0, 5)->toString() : null;
+    }
+}

@@ -100,12 +100,33 @@ Relationships:
 - workshop has many workshop participants
 - workshop belongs to many participants through workshop_participants
 - workshop belongs to many facilitators through workshop_facilitator
+- workshop belongs to many topics through workshop_topic
 - workshop belongs to many curricula through workshop_curriculum
 - workshop has many participant feedback records
 - workshop has many quiz attempts
 - workshop belongs to many equipment through workshop_equipment
 - workshop belongs to many badges through workshop_badge
 - workshop belongs to many feedback questions through workshop_feedback_question
+
+---
+
+## workshop_topic
+
+Associative table between workshops and topics.
+
+Fields:
+- id
+- workshop_id → workshops.id
+- topic_id → topics.id
+- created_at
+- updated_at
+
+Constraints:
+- unique workshop_id + topic_id
+
+Relationships:
+- belongs to workshop
+- belongs to topic
 
 ---
 

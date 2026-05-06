@@ -94,6 +94,18 @@ class Workshop extends Model
             ->withTimestamps();
     }
 
+    public function topics(): BelongsToMany
+    {
+        return $this->belongsToMany(Topic::class, 'workshop_topic')
+            ->withPivot('id')
+            ->withTimestamps();
+    }
+
+    public function workshopTopics(): HasMany
+    {
+        return $this->hasMany(WorkshopTopic::class);
+    }
+
     public function workshopCurricula(): HasMany
     {
         return $this->hasMany(WorkshopCurriculum::class);

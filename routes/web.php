@@ -9,6 +9,7 @@ use App\Http\Controllers\Admin\FacilitatorController;
 use App\Http\Controllers\Admin\FeedbackQuestionController;
 use App\Http\Controllers\Admin\OrganizationController;
 use App\Http\Controllers\Admin\TopicController;
+use App\Http\Controllers\Admin\WorkshopController;
 use App\Http\Controllers\ProfileController;
 use App\Models\User;
 use Illuminate\Support\Facades\Route;
@@ -21,7 +22,7 @@ Route::middleware(['auth:web', 'role:'.User::TYPE_SUPER_ADMIN.','.User::TYPE_FAC
 
     Route::prefix('admin')->name('admin.')->group(function () {
         Route::get('dashboard', fn () => Inertia::render('Admin/Dashboard'))->name('dashboard');
-        Route::get('workshops', fn () => Inertia::render('Admin/Workshops/Index'))->name('workshops.index');
+        Route::resource('workshops', WorkshopController::class)->except('show');
         Route::resource('organizations', OrganizationController::class)->except('show');
         Route::get('participants', fn () => Inertia::render('Admin/Participants/Index'))->name('participants.index');
         Route::get('attendance', fn () => Inertia::render('Admin/Attendance/Index'))->name('attendance.index');

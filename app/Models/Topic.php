@@ -43,4 +43,16 @@ class Topic extends Model
     {
         return $this->hasMany(FacilitatorTopic::class);
     }
+
+    public function workshops(): BelongsToMany
+    {
+        return $this->belongsToMany(Workshop::class, 'workshop_topic')
+            ->withPivot('id')
+            ->withTimestamps();
+    }
+
+    public function workshopTopics(): HasMany
+    {
+        return $this->hasMany(WorkshopTopic::class);
+    }
 }
