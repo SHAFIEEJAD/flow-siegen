@@ -11,6 +11,7 @@ const navigation = [
     { label: 'Topics', href: '/admin/topics' },
     { label: 'Curricula', href: '/admin/curricula' },
     { label: 'Feedback', href: '/admin/feedback' },
+    { label: 'Feedback questions', href: '/admin/feedback-questions' },
     { label: 'Quizzes', href: '/admin/quizzes' },
     { label: 'Equipment', href: '/admin/equipment' },
     { label: 'Badges', href: '/admin/badges' },

@@ -6,6 +6,7 @@ use App\Http\Controllers\Admin\BadgeController;
 use App\Http\Controllers\Admin\CurriculumController;
 use App\Http\Controllers\Admin\EquipmentController;
 use App\Http\Controllers\Admin\FacilitatorController;
+use App\Http\Controllers\Admin\FeedbackQuestionController;
 use App\Http\Controllers\Admin\OrganizationController;
 use App\Http\Controllers\Admin\TopicController;
 use App\Http\Controllers\ProfileController;
@@ -27,6 +28,7 @@ Route::middleware(['auth:web', 'role:'.User::TYPE_SUPER_ADMIN.','.User::TYPE_FAC
         Route::resource('topics', TopicController::class)->except('show');
         Route::resource('curricula', CurriculumController::class)->except('show');
         Route::get('feedback', fn () => Inertia::render('Admin/Feedback/Index'))->name('feedback.index');
+        Route::resource('feedback-questions', FeedbackQuestionController::class)->except('show');
         Route::get('quizzes', fn () => Inertia::render('Admin/Quizzes/Index'))->name('quizzes.index');
         Route::resource('equipment', EquipmentController::class)->except('show');
         Route::resource('badges', BadgeController::class)->except('show');
