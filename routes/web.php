@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\Auth\GuestParticipantSessionController;
 use App\Http\Controllers\Auth\ParticipantAuthenticatedSessionController;
+use App\Http\Controllers\Admin\EquipmentController;
 use App\Http\Controllers\Admin\FacilitatorController;
 use App\Http\Controllers\Admin\TopicController;
 use App\Http\Controllers\ProfileController;
@@ -24,7 +25,7 @@ Route::middleware(['auth:web', 'role:'.User::TYPE_SUPER_ADMIN.','.User::TYPE_FAC
         Route::get('curricula', fn () => Inertia::render('Admin/Curricula/Index'))->name('curricula.index');
         Route::get('feedback', fn () => Inertia::render('Admin/Feedback/Index'))->name('feedback.index');
         Route::get('quizzes', fn () => Inertia::render('Admin/Quizzes/Index'))->name('quizzes.index');
-        Route::get('equipment', fn () => Inertia::render('Admin/Equipment/Index'))->name('equipment.index');
+        Route::resource('equipment', EquipmentController::class)->except('show');
         Route::get('reports', fn () => Inertia::render('Admin/Reports/Index'))->name('reports.index');
 
         Route::middleware('role:'.User::TYPE_SUPER_ADMIN)->group(function () {

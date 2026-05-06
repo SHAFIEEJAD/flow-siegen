@@ -30,14 +30,15 @@ class FacilitatorController extends Controller
         return Inertia::render('Admin/Facilitators/Create', [
             'topics' => Topic::query()->orderBy('title')->get(['id', 'title']),
             'roleOptions' => $this->roleOptions(),
+            'experienceLevelOptions' => $this->experienceLevelOptions(),
         ]);
     }
 
     public function store(Request $request): RedirectResponse
     {
         $validated = $this->validatedUser($request);
-        $topicIds = $validated['topic_ids'] ?? [];
-        unset($validated['topic_ids']);
+        $topicAssignments = $validated['topic_assignments'] ?? [];
+        unset($validated['topic_assignments']);
 
         $user = User::create([
             ...$validated,
@@ -46,7 +47,7 @@ class FacilitatorController extends Controller
             'is_active' => $request->boolean('is_active', true),
         ]);
 
-        $this->syncFacilitatorTopics($user, $topicIds);
+        $this->syncFacilitatorTopics($user, $topicAssignments);
 
         return redirect()->route('admin.facilitators.index');
     }
@@ -70,10 +71,18 @@ class FacilitatorController extends Controller
                     'experience_level',
                     'is_active',
                 ]),
-                'topic_ids' => $facilitator->facilitatorTopics()->pluck('topics.id')->all(),
+                'topic_assignments' => $facilitator->facilitatorTopics()
+                    ->get(['topics.id'])
+                    ->map(fn (Topic $topic) => [
+                        'topic_id' => $topic->id,
+                        'selected' => true,
+                        'experience_level' => $topic->pivot->experience_level,
+                    ])
+                    ->values(),
             ],
             'topics' => Topic::query()->orderBy('title')->get(['id', 'title']),
             'roleOptions' => $this->roleOptions(),
+            'experienceLevelOptions' => $this->experienceLevelOptions(),
         ]);
     }
 
@@ -82,8 +91,8 @@ class FacilitatorController extends Controller
         $this->ensureStaffUser($facilitator);
 
         $validated = $this->validatedUser($request, $facilitator);
-        $topicIds = $validated['topic_ids'] ?? [];
-        unset($validated['topic_ids']);
+        $topicAssignments = $validated['topic_assignments'] ?? [];
+        unset($validated['topic_assignments']);
 
         if (blank($validated['password'] ?? null)) {
             unset($validated['password']);
@@ -96,7 +105,7 @@ class FacilitatorController extends Controller
             'is_active' => $request->boolean('is_active'),
         ]);
 
-        $this->syncFacilitatorTopics($facilitator, $topicIds);
+        $this->syncFacilitatorTopics($facilitator, $topicAssignments);
 
         return redirect()->route('admin.facilitators.index');
     }
@@ -123,6 +132,19 @@ class FacilitatorController extends Controller
     }
 
     /**
+     * @return array<int, array{value: string, label: string}>
+     */
+    private function experienceLevelOptions(): array
+    {
+        return [
+            ['value' => 'beginner', 'label' => 'Beginner'],
+            ['value' => 'intermediate', 'label' => 'Intermediate'],
+            ['value' => 'advanced', 'label' => 'Advanced'],
+            ['value' => 'expert', 'label' => 'Expert'],
+        ];
+    }
+
+    /**
      * @return array<string, mixed>
      */
     private function validatedUser(Request $request, ?User $user = null): array
@@ -139,12 +161,18 @@ class FacilitatorController extends Controller
             'experience_level' => ['nullable', 'string', 'max:255'],
             'password' => [$user ? 'nullable' : 'required', 'confirmed', Rules\Password::defaults()],
             'is_active' => ['nullable', 'boolean'],
-            'topic_ids' => ['array'],
-            'topic_ids.*' => ['integer', 'exists:topics,id'],
+            'topic_assignments' => ['array'],
+            'topic_assignments.*.topic_id' => ['required', 'integer', 'exists:topics,id'],
+            'topic_assignments.*.selected' => ['nullable', 'boolean'],
+            'topic_assignments.*.experience_level' => [
+                'nullable',
+                'string',
+                Rule::in(collect($this->experienceLevelOptions())->pluck('value')->all()),
+            ],
         ]);
     }
 
-    private function syncFacilitatorTopics(User $user, array $topicIds): void
+    private function syncFacilitatorTopics(User $user, array $topicAssignments): void
     {
         if (! $user->isFacilitator()) {
             $user->facilitatorTopics()->detach();
@@ -152,7 +180,16 @@ class FacilitatorController extends Controller
             return;
         }
 
-        $user->facilitatorTopics()->sync($topicIds);
+        $syncPayload = collect($topicAssignments)
+            ->filter(fn (array $assignment) => (bool) ($assignment['selected'] ?? false))
+            ->mapWithKeys(fn (array $assignment) => [
+                $assignment['topic_id'] => [
+                    'experience_level' => $assignment['experience_level'] ?? null,
+                ],
+            ])
+            ->all();
+
+        $user->facilitatorTopics()->sync($syncPayload);
     }
 
     /**

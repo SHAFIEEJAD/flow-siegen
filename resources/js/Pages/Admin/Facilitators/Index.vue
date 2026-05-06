@@ -50,9 +50,18 @@ defineProps({
                             </span>
                         </td>
                         <td class="max-w-xs px-4 py-3 text-zinc-600">
-                            <span v-if="user.facilitator_topics?.length" class="line-clamp-2">
-                                {{ user.facilitator_topics.map((topic) => topic.title).join(', ') }}
-                            </span>
+                            <div v-if="user.facilitator_topics?.length" class="flex flex-wrap gap-1.5">
+                                <span
+                                    v-for="topic in user.facilitator_topics"
+                                    :key="topic.id"
+                                    class="rounded-full bg-zinc-100 px-2 py-1 text-xs font-medium text-zinc-700"
+                                >
+                                    {{ topic.title }}
+                                    <span v-if="topic.pivot?.experience_level" class="text-zinc-500">
+                                        · {{ topic.pivot.experience_level }}
+                                    </span>
+                                </span>
+                            </div>
                             <span v-else>—</span>
                         </td>
                         <td class="px-4 py-3">

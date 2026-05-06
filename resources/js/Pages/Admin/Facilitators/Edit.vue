@@ -24,7 +24,18 @@ const props = defineProps({
         type: Array,
         default: () => [],
     },
+    experienceLevelOptions: {
+        type: Array,
+        default: () => [],
+    },
 });
+
+const existingTopicAssignments = new Map(
+    (props.facilitator.topic_assignments || []).map((assignment) => [
+        assignment.topic_id,
+        assignment,
+    ]),
+);
 
 const form = useForm({
     first_name: props.facilitator.first_name || '',
@@ -36,7 +47,15 @@ const form = useForm({
     joining_date: props.facilitator.joining_date || '',
     languages: Array.isArray(props.facilitator.languages) ? props.facilitator.languages.join(', ') : '',
     experience_level: props.facilitator.experience_level || '',
-    topic_ids: props.facilitator.topic_ids || [],
+    topic_assignments: props.topics.map((topic) => {
+        const existingAssignment = existingTopicAssignments.get(topic.id);
+
+        return {
+            topic_id: topic.id,
+            selected: existingAssignment?.selected || false,
+            experience_level: existingAssignment?.experience_level || '',
+        };
+    }),
     password: '',
     password_confirmation: '',
     is_active: props.facilitator.is_active,
@@ -131,19 +150,35 @@ const destroy = () => {
             </div>
 
             <div v-if="form.type === 'facilitator'">
-                <InputLabel for="topic_ids" value="Topics" />
-                <select
-                    id="topic_ids"
-                    v-model="form.topic_ids"
-                    multiple
-                    class="mt-1 block min-h-36 w-full rounded-md border-zinc-300 shadow-sm focus:border-indigo-500 focus:ring-indigo-500"
-                >
-                    <option v-for="topic in topics" :key="topic.id" :value="topic.id">
-                        {{ topic.title }}
-                    </option>
-                </select>
-                <InputError class="mt-2" :message="form.errors.topic_ids" />
-                <InputError class="mt-2" :message="form.errors['topic_ids.0']" />
+                <InputLabel value="Topics and experience" />
+                <div class="mt-2 overflow-hidden rounded-md border border-zinc-200">
+                    <div
+                        v-for="(assignment, index) in form.topic_assignments"
+                        :key="assignment.topic_id"
+                        class="grid gap-3 border-b border-zinc-100 px-3 py-3 last:border-b-0 sm:grid-cols-[minmax(0,1fr)_12rem] sm:items-center"
+                    >
+                        <label class="flex items-center gap-3">
+                            <Checkbox v-model:checked="assignment.selected" />
+                            <span class="text-sm font-medium text-zinc-800">
+                                {{ topics.find((topic) => topic.id === assignment.topic_id)?.title }}
+                            </span>
+                        </label>
+
+                        <select
+                            v-model="assignment.experience_level"
+                            class="w-full rounded-md border-zinc-300 text-sm shadow-sm focus:border-indigo-500 focus:ring-indigo-500 disabled:bg-zinc-50 disabled:text-zinc-400"
+                            :disabled="!assignment.selected"
+                        >
+                            <option value="">Experience level</option>
+                            <option v-for="level in experienceLevelOptions" :key="level.value" :value="level.value">
+                                {{ level.label }}
+                            </option>
+                        </select>
+
+                        <InputError class="sm:col-span-2" :message="form.errors[`topic_assignments.${index}.experience_level`]" />
+                    </div>
+                </div>
+                <InputError class="mt-2" :message="form.errors.topic_assignments" />
             </div>
 
             <div class="grid gap-4 sm:grid-cols-2">
