@@ -13,6 +13,7 @@ const navigation = [
     { label: 'Feedback', href: '/admin/feedback' },
     { label: 'Quizzes', href: '/admin/quizzes' },
     { label: 'Equipment', href: '/admin/equipment' },
+    { label: 'Badges', href: '/admin/badges' },
     { label: 'Reports', href: '/admin/reports' },
     { label: 'Staff users', href: '/admin/facilitators', requiresSuperAdmin: true },
 ];

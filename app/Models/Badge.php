@@ -11,6 +11,7 @@ class Badge extends Model
     protected $fillable = [
         'title',
         'description',
+        'image_path',
         'is_workshop_badge',
         'points',
         'created_by',
