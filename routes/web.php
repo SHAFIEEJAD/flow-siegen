@@ -2,12 +2,15 @@
 
 use App\Http\Controllers\Auth\GuestParticipantSessionController;
 use App\Http\Controllers\Auth\ParticipantAuthenticatedSessionController;
+use App\Http\Controllers\Admin\AnswerOptionController;
 use App\Http\Controllers\Admin\BadgeController;
 use App\Http\Controllers\Admin\CurriculumController;
 use App\Http\Controllers\Admin\EquipmentController;
 use App\Http\Controllers\Admin\FacilitatorController;
 use App\Http\Controllers\Admin\FeedbackQuestionController;
 use App\Http\Controllers\Admin\OrganizationController;
+use App\Http\Controllers\Admin\QuestionController;
+use App\Http\Controllers\Admin\QuizController;
 use App\Http\Controllers\Admin\TopicController;
 use App\Http\Controllers\Admin\WorkshopController;
 use App\Http\Controllers\ProfileController;
@@ -30,7 +33,9 @@ Route::middleware(['auth:web', 'role:'.User::TYPE_SUPER_ADMIN.','.User::TYPE_FAC
         Route::resource('curricula', CurriculumController::class)->except('show');
         Route::get('feedback', fn () => Inertia::render('Admin/Feedback/Index'))->name('feedback.index');
         Route::resource('feedback-questions', FeedbackQuestionController::class)->except('show');
-        Route::get('quizzes', fn () => Inertia::render('Admin/Quizzes/Index'))->name('quizzes.index');
+        Route::resource('quizzes', QuizController::class);
+        Route::resource('quizzes.questions', QuestionController::class)->except(['index'])->shallow();
+        Route::resource('questions.answer-options', AnswerOptionController::class)->except(['index', 'show'])->shallow();
         Route::resource('equipment', EquipmentController::class)->except('show');
         Route::resource('badges', BadgeController::class)->except('show');
         Route::get('reports', fn () => Inertia::render('Admin/Reports/Index'))->name('reports.index');
