@@ -6,6 +6,7 @@ import InputLabel from '@/Components/InputLabel.vue';
 import PrimaryButton from '@/Components/PrimaryButton.vue';
 import TextInput from '@/Components/TextInput.vue';
 import { Head, Link, useForm } from '@inertiajs/vue3';
+import { onMounted, onUnmounted, ref } from 'vue';
 
 defineProps({
     canResetPassword: {
@@ -22,11 +23,35 @@ const form = useForm({
     remember: false,
 });
 
+const requestError = ref('');
+
 const submit = () => {
-    form.post(route('login'), {
+    requestError.value = '';
+
+    form.post(route('login', {}, false), {
+        onError: (errors) => {
+            if (!Object.keys(errors).length) {
+                requestError.value = 'Login failed, but the server did not return a validation message.';
+            }
+        },
         onFinish: () => form.reset('password'),
     });
 };
+
+const handleInertiaException = (event) => {
+    event.preventDefault();
+    requestError.value = event.detail?.exception?.message
+        ? `Login request failed: ${event.detail.exception.message}`
+        : 'Login request failed. Please check the connection and try again.';
+};
+
+onMounted(() => {
+    window.addEventListener('inertia:exception', handleInertiaException);
+});
+
+onUnmounted(() => {
+    window.removeEventListener('inertia:exception', handleInertiaException);
+});
 </script>
 
 <template>
@@ -35,6 +60,10 @@ const submit = () => {
 
         <div v-if="status" class="mb-4 text-sm font-medium text-green-600">
             {{ status }}
+        </div>
+
+        <div v-if="requestError" class="mb-4 rounded-md border border-red-200 bg-red-50 px-4 py-3 text-sm font-medium text-red-700">
+            {{ requestError }}
         </div>
 
         <form @submit.prevent="submit">
