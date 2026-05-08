@@ -1,5 +1,5 @@
 <script setup>
-import { ref } from 'vue';
+import { computed, ref } from 'vue';
 import { Link, usePage } from '@inertiajs/vue3';
 
 const navigation = [
@@ -19,12 +19,12 @@ const navigation = [
     { label: 'Staff users', href: '/admin/facilitators', requiresSuperAdmin: true },
 ];
 
-const currentPath = typeof window !== 'undefined' ? window.location.pathname : '';
 const page = usePage();
 const isSidebarOpen = ref(false);
 const visibleNavigation = navigation.filter((item) => !item.requiresSuperAdmin || page.props.auth.user?.type === 'super_admin');
+const currentPath = computed(() => page.url.split('?')[0]);
 
-const isActive = (href) => currentPath === href || currentPath.startsWith(`${href}/`);
+const isActive = (href) => currentPath.value === href || currentPath.value.startsWith(`${href}/`);
 
 const closeSidebar = () => {
     isSidebarOpen.value = false;

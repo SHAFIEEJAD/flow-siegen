@@ -21,12 +21,14 @@ class ParticipantFeedback extends Model
         'rating_difficulty',
         'rating_facilitator',
         'written_feedback',
+        'submitted_at',
     ];
 
     protected function casts(): array
     {
         return [
             'is_dynamic' => 'boolean',
+            'submitted_at' => 'datetime',
         ];
     }
 

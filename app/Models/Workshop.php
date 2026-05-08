@@ -6,6 +6,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 
 class Workshop extends Model
 {
@@ -92,6 +93,18 @@ class Workshop extends Model
         return $this->belongsToMany(Curriculum::class, 'workshop_curriculum')
             ->withPivot('id')
             ->withTimestamps();
+    }
+
+    public function quizzes(): BelongsToMany
+    {
+        return $this->belongsToMany(Quiz::class, 'workshop_quiz')
+            ->withPivot('id')
+            ->withTimestamps();
+    }
+
+    public function liveSession(): HasOne
+    {
+        return $this->hasOne(WorkshopLiveSession::class);
     }
 
     public function topics(): BelongsToMany

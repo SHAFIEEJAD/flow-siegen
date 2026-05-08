@@ -34,6 +34,10 @@ const props = defineProps({
         type: Array,
         default: () => [],
     },
+    quizzes: {
+        type: Array,
+        default: () => [],
+    },
     equipment: {
         type: Array,
         default: () => [],
@@ -303,6 +307,22 @@ const selectedCount = (form, ids) => {
                     </label>
                 </div>
                 <InputError class="mt-2" :message="form.errors.curriculum_ids" />
+            </div>
+
+            <div>
+                <InputLabel value="Workshop quizzes" />
+                <div class="mt-2 grid gap-2 lg:grid-cols-2">
+                    <label v-for="quiz in quizzes" :key="quiz.id" class="flex items-start rounded-md border border-zinc-200 px-3 py-2">
+                        <Checkbox :value="quiz.id" v-model:checked="form.quiz_ids" class="mt-0.5" />
+                        <span class="ms-2 text-sm text-zinc-700">
+                            <span class="block font-medium text-zinc-900">{{ quiz.title }}</span>
+                            <span class="text-zinc-500">
+                                {{ quiz.curriculum?.title || 'No curriculum' }}{{ quiz.quiz_type ? `, ${quiz.quiz_type}` : '' }}{{ quiz.questions_count !== undefined ? `, ${quiz.questions_count} questions` : '' }}
+                            </span>
+                        </span>
+                    </label>
+                </div>
+                <InputError class="mt-2" :message="form.errors.quiz_ids" />
             </div>
         </div>
 

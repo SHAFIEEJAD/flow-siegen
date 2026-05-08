@@ -8,10 +8,12 @@ use App\Models\Curriculum;
 use App\Models\Equipment;
 use App\Models\FeedbackQuestion;
 use App\Models\Organization;
+use App\Models\Quiz;
 use App\Models\Topic;
 use App\Models\User;
 use App\Models\Workshop;
 use App\Models\WorkshopBadge;
+use App\Models\WorkshopLiveSession;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Str;
@@ -26,7 +28,7 @@ class WorkshopController extends Controller
         return Inertia::render('Admin/Workshops/Index', [
             'workshops' => Workshop::query()
                 ->with(['organization:id,name,type', 'creator:id,name,email'])
-                ->withCount(['facilitators', 'topics', 'curricula', 'equipment', 'badges', 'feedbackQuestions', 'participants'])
+                ->withCount(['facilitators', 'topics', 'curricula', 'quizzes', 'equipment', 'badges', 'feedbackQuestions', 'participants'])
                 ->latest('workshop_date')
                 ->latest()
                 ->get()
@@ -62,7 +64,7 @@ class WorkshopController extends Controller
 
     public function edit(Workshop $workshop): Response
     {
-        $workshop->load(['facilitators', 'topics', 'curricula', 'equipment', 'badges', 'feedbackQuestions']);
+        $workshop->load(['facilitators', 'topics', 'curricula', 'quizzes', 'equipment', 'badges', 'feedbackQuestions', 'liveSession.activeQuiz']);
 
         return Inertia::render('Admin/Workshops/Edit', [
             ...$this->formOptions(),
@@ -93,10 +95,21 @@ class WorkshopController extends Controller
                 'facilitator_assignments' => $this->facilitatorAssignments($workshop),
                 'topic_ids' => $workshop->topics->pluck('id')->all(),
                 'curriculum_ids' => $workshop->curricula->pluck('id')->all(),
+                'quiz_ids' => $workshop->quizzes->pluck('id')->all(),
                 'equipment_ids' => $workshop->equipment->pluck('id')->all(),
                 'badge_ids' => $workshop->badges->pluck('id')->all(),
                 'feedback_question_ids' => $workshop->feedbackQuestions->pluck('id')->all(),
             ],
+            'assignedQuizzes' => $workshop->quizzes()
+                ->with('curriculum:id,title,version')
+                ->withCount('questions')
+                ->orderBy('title')
+                ->get(),
+            'liveSession' => $workshop->liveSession ?: WorkshopLiveSession::make([
+                'workshop_id' => $workshop->id,
+                'status' => WorkshopLiveSession::STATUS_WAITING,
+                'is_feedback_open' => false,
+            ]),
         ]);
     }
 
@@ -137,6 +150,11 @@ class WorkshopController extends Controller
             'curricula' => Curriculum::query()
                 ->orderBy('title')
                 ->get(['id', 'title', 'version', 'difficulty_level']),
+            'quizzes' => Quiz::query()
+                ->with('curriculum:id,title,version')
+                ->withCount('questions')
+                ->orderBy('title')
+                ->get(['id', 'curriculum_id', 'title', 'quiz_type']),
             'equipment' => Equipment::query()
                 ->orderBy('name')
                 ->get(['id', 'name', 'type', 'status']),
@@ -218,6 +236,8 @@ class WorkshopController extends Controller
             'topic_ids.*' => ['exists:topics,id'],
             'curriculum_ids' => ['array'],
             'curriculum_ids.*' => ['exists:curricula,id'],
+            'quiz_ids' => ['array'],
+            'quiz_ids.*' => ['exists:quizzes,id'],
             'equipment_ids' => ['array'],
             'equipment_ids.*' => ['exists:equipment,id'],
             'badge_ids' => ['array'],
@@ -251,6 +271,7 @@ class WorkshopController extends Controller
             'facilitator_assignments' => $validated['facilitator_assignments'] ?? [],
             'topic_ids' => $validated['topic_ids'] ?? [],
             'curriculum_ids' => $validated['curriculum_ids'] ?? [],
+            'quiz_ids' => $validated['quiz_ids'] ?? [],
             'equipment_ids' => $validated['equipment_ids'] ?? [],
             'badge_ids' => $validated['badge_ids'] ?? [],
             'feedback_question_ids' => ($validated['is_dynamic_feedback'] ?? false) ? ($validated['feedback_question_ids'] ?? []) : [],
@@ -275,6 +296,7 @@ class WorkshopController extends Controller
 
         $workshop->topics()->sync($validated['topic_ids']);
         $workshop->curricula()->sync($validated['curriculum_ids']);
+        $workshop->quizzes()->sync($validated['quiz_ids']);
         $workshop->equipment()->sync($validated['equipment_ids']);
         $workshop->feedbackQuestions()->sync($validated['feedback_question_ids']);
         $this->syncBadges($workshop, $validated['badge_ids']);

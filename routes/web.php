@@ -9,16 +9,28 @@ use App\Http\Controllers\Admin\EquipmentController;
 use App\Http\Controllers\Admin\FacilitatorController;
 use App\Http\Controllers\Admin\FeedbackQuestionController;
 use App\Http\Controllers\Admin\OrganizationController;
+use App\Http\Controllers\Admin\ParticipantController;
 use App\Http\Controllers\Admin\QuestionController;
 use App\Http\Controllers\Admin\QuizController;
 use App\Http\Controllers\Admin\TopicController;
+use App\Http\Controllers\Admin\WorkshopLiveSessionController;
 use App\Http\Controllers\Admin\WorkshopController;
 use App\Http\Controllers\ProfileController;
+use App\Http\Controllers\WorkshopTabletController;
 use App\Models\User;
 use Illuminate\Support\Facades\Route;
 use Inertia\Inertia;
 
 Route::redirect('/', '/login');
+
+Route::get('/workshop', [WorkshopTabletController::class, 'show'])->name('workshop.show');
+Route::get('/workshop/status', [WorkshopTabletController::class, 'status'])->name('workshop.status');
+Route::post('/workshop/register', [WorkshopTabletController::class, 'register'])->name('workshop.register');
+Route::post('/workshop/answers', [WorkshopTabletController::class, 'saveAnswer'])->name('workshop.answers.store');
+Route::post('/workshop/complete-quiz', [WorkshopTabletController::class, 'completeQuiz'])->name('workshop.complete-quiz');
+Route::post('/workshop/static-feedback', [WorkshopTabletController::class, 'saveStaticFeedback'])->name('workshop.static-feedback.store');
+Route::post('/workshop/feedback-answers', [WorkshopTabletController::class, 'saveFeedbackAnswer'])->name('workshop.feedback-answers.store');
+Route::post('/workshop/submit-feedback', [WorkshopTabletController::class, 'submitFeedback'])->name('workshop.feedback.submit');
 
 Route::middleware(['auth:web', 'role:'.User::TYPE_SUPER_ADMIN.','.User::TYPE_FACILITATOR])->group(function () {
     Route::redirect('/dashboard', '/admin/dashboard')->name('dashboard');
@@ -26,8 +38,12 @@ Route::middleware(['auth:web', 'role:'.User::TYPE_SUPER_ADMIN.','.User::TYPE_FAC
     Route::prefix('admin')->name('admin.')->group(function () {
         Route::get('dashboard', fn () => Inertia::render('Admin/Dashboard'))->name('dashboard');
         Route::resource('workshops', WorkshopController::class)->except('show');
+        Route::post('workshops/{workshop}/live/start-quiz/{quiz}', [WorkshopLiveSessionController::class, 'startQuiz'])->name('workshops.live.start-quiz');
+        Route::post('workshops/{workshop}/live/end-quiz', [WorkshopLiveSessionController::class, 'endQuiz'])->name('workshops.live.end-quiz');
+        Route::post('workshops/{workshop}/live/open-feedback', [WorkshopLiveSessionController::class, 'openFeedback'])->name('workshops.live.open-feedback');
+        Route::post('workshops/{workshop}/live/close-feedback', [WorkshopLiveSessionController::class, 'closeFeedback'])->name('workshops.live.close-feedback');
         Route::resource('organizations', OrganizationController::class)->except('show');
-        Route::get('participants', fn () => Inertia::render('Admin/Participants/Index'))->name('participants.index');
+        Route::get('participants', [ParticipantController::class, 'index'])->name('participants.index');
         Route::get('attendance', fn () => Inertia::render('Admin/Attendance/Index'))->name('attendance.index');
         Route::resource('topics', TopicController::class)->except('show');
         Route::resource('curricula', CurriculumController::class)->except('show');

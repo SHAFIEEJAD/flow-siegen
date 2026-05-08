@@ -13,6 +13,7 @@ const props = defineProps({
     facilitators: { type: Array, default: () => [] },
     topics: { type: Array, default: () => [] },
     curricula: { type: Array, default: () => [] },
+    quizzes: { type: Array, default: () => [] },
     equipment: { type: Array, default: () => [] },
     badges: { type: Array, default: () => [] },
     feedbackQuestions: { type: Array, default: () => [] },
@@ -46,6 +47,7 @@ const form = useForm({
     })),
     topic_ids: [],
     curriculum_ids: [],
+    quiz_ids: [],
     equipment_ids: [],
     badge_ids: [],
     feedback_question_ids: [],
@@ -76,6 +78,7 @@ const submit = () => {
             :facilitators="facilitators"
             :topics="topics"
             :curricula="curricula"
+            :quizzes="quizzes"
             :equipment="equipment"
             :badges="badges"
             :feedback-questions="feedbackQuestions"

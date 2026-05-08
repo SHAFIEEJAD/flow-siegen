@@ -49,7 +49,9 @@ const destroy = (workshop) => {
                 <tbody class="divide-y divide-zinc-100">
                     <tr v-for="workshop in workshops" :key="workshop.id">
                         <td class="max-w-sm px-4 py-3">
-                            <p class="font-medium text-zinc-950">{{ workshop.title }}</p>
+                            <Link :href="route('admin.workshops.edit', workshop.id)" class="font-medium text-zinc-950 underline decoration-zinc-300 underline-offset-4 hover:text-teal-800">
+                                {{ workshop.title }}
+                            </Link>
                             <p class="mt-1 text-zinc-600">{{ workshop.workshop_location || 'Location not set' }}</p>
                         </td>
                         <td class="px-4 py-3 text-zinc-600">
