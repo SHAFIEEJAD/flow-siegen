@@ -73,11 +73,13 @@ class DatabaseSeeder extends Seeder
         ]));
 
         $this->call(TopicSeeder::class);
+        $this->call(FacilitatorTopicSeeder::class);
         $this->call(CurriculumSeeder::class);
         $this->call(OrganizationSeeder::class);
         $this->call(EquipmentSeeder::class);
         $this->call(BadgeSeeder::class);
         $this->call(FeedbackQuestionSeeder::class);
         $this->call(QuizSeeder::class);
+        $this->call(WorkshopSeeder::class);
     }
 }
