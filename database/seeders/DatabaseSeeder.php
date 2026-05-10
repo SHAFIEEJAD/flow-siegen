@@ -81,5 +81,6 @@ class DatabaseSeeder extends Seeder
         $this->call(FeedbackQuestionSeeder::class);
         $this->call(QuizSeeder::class);
         $this->call(WorkshopSeeder::class);
+        $this->call(ParticipantSubmissionSeeder::class);
     }
 }
