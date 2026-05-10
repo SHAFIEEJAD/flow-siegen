@@ -48,6 +48,8 @@ class ParticipantSubmissionSeeder extends Seeder
                     'actual_participants_count' => $participants->count(),
                     'received_feedback_count' => $participants->count(),
                 ]);
+
+                $this->seedFacilitatorReflections($workshop, $profile);
             });
     }
 
@@ -249,6 +251,71 @@ class ParticipantSubmissionSeeder extends Seeder
     private function clampRating(int $rating): int
     {
         return max(1, min(5, $rating));
+    }
+
+    /**
+     * @param  array<string, mixed>  $profile
+     */
+    private function seedFacilitatorReflections(Workshop $workshop, array $profile): void
+    {
+        $workshop->workshopFacilitators()
+            ->with('facilitator')
+            ->get()
+            ->each(function ($assignment, int $index) use ($profile) {
+                $assignment->update([
+                    'facilitator_reflection' => $this->facilitatorReflection(
+                        $profile,
+                        $assignment->role_in_workshop ?? 'Facilitator',
+                        $assignment->facilitator?->first_name ?? 'The facilitator',
+                        $index
+                    ),
+                ]);
+            });
+    }
+
+    /**
+     * @param  array<string, mixed>  $profile
+     */
+    private function facilitatorReflection(array $profile, string $role, string $facilitatorName, int $assignmentIndex): string
+    {
+        $tone = match (true) {
+            $profile['base_ratio'] >= 0.85 => 'very strong and confident',
+            $profile['base_ratio'] >= 0.7 => 'positive with a few operational points to improve',
+            $profile['base_ratio'] >= 0.6 => 'mixed but productive',
+            default => 'challenging and uneven',
+        };
+
+        $learningSignal = match (true) {
+            $profile['base_ratio'] >= 0.85 => 'Most participants could explain the core idea back in their own words, and the room had a noticeably proud energy by the end.',
+            $profile['base_ratio'] >= 0.7 => 'Participants were engaged and generally moved from uncertainty into useful hands-on progress.',
+            $profile['base_ratio'] >= 0.6 => 'The group reached the main learning goal, but several participants needed extra reassurance and repeated examples.',
+            default => 'The learning goal was only partially reached for some groups, mainly because the repeated technical barrier consumed attention.',
+        };
+
+        $participantMood = match (true) {
+            $profile['base_ratio'] >= 0.85 => 'excited, focused, and willing to present results',
+            $profile['base_ratio'] >= 0.7 => 'encouraged and curious, especially during the practical phase',
+            $profile['base_ratio'] >= 0.6 => 'interested but sometimes hesitant',
+            default => 'frustrated in places, although still willing to keep trying when supported',
+        };
+
+        $templates = [
+            ':name reflected from the :role perspective that the workshop atmosphere was :tone. :learning_signal Participant comments matched this: they often described feeling :participant_mood. The main blocker was :issue, so the next run should :improvement.',
+            'From the :role role, :name saw a :tone session. The clearest success was that :positive. At the same time, participant feedback repeatedly pointed to :issue. I would keep the task structure but :improvement.',
+            ':name noted that the workshop had :tone dynamics. :learning_signal The emotional pattern in the feedback was mostly :participant_mood, with tension appearing whenever :issue. For the next workshop, the preparation should focus on this specific barrier.',
+            'As :role, :name would rate the session as :tone. The strongest moment was when :positive. The weaker moment was the recurring issue around :issue, which affected pacing and confidence. A concrete improvement is to :improvement.',
+        ];
+
+        return strtr($templates[$assignmentIndex % count($templates)], [
+            ':name' => $facilitatorName,
+            ':role' => $role,
+            ':tone' => $tone,
+            ':learning_signal' => $learningSignal,
+            ':participant_mood' => $participantMood,
+            ':positive' => $profile['positive'],
+            ':issue' => $profile['issue'],
+            ':improvement' => $profile['improvement'],
+        ]);
     }
 
     /**
