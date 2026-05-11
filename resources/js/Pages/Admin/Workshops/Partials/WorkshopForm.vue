@@ -4,7 +4,7 @@ import InputError from '@/Components/InputError.vue';
 import InputLabel from '@/Components/InputLabel.vue';
 import PrimaryButton from '@/Components/PrimaryButton.vue';
 import TextInput from '@/Components/TextInput.vue';
-import { Link } from '@inertiajs/vue3';
+import { Link, usePage } from '@inertiajs/vue3';
 import { computed } from 'vue';
 
 defineEmits(['submit']);
@@ -60,6 +60,10 @@ const props = defineProps({
     },
 });
 
+const page = usePage();
+const currentUser = computed(() => page.props.auth?.user);
+const isSuperAdmin = computed(() => currentUser.value?.type === 'super_admin');
+
 const facilitatorAssignment = (form, facilitatorId) => {
     let assignment = form.facilitator_assignments.find((item) => Number(item.facilitator_id) === Number(facilitatorId));
 
@@ -68,13 +72,18 @@ const facilitatorAssignment = (form, facilitatorId) => {
             facilitator_id: facilitatorId,
             selected: false,
             role_in_workshop: '',
+            facilitator_reflection: '',
         };
 
         form.facilitator_assignments.push(assignment);
     }
 
+    assignment.facilitator_reflection ??= '';
+
     return assignment;
 };
+
+const canEditFacilitatorReflection = (facilitatorId) => isSuperAdmin.value || Number(currentUser.value?.id) === Number(facilitatorId);
 
 const equipmentGroups = computed(() => Object.values(
     props.equipment.reduce((groups, item) => {
@@ -266,17 +275,30 @@ const selectedCount = (form, ids) => {
             <h2 class="text-sm font-semibold text-zinc-950">Facilitators</h2>
 
             <div class="space-y-2">
-                <div v-for="facilitator in facilitators" :key="facilitator.id" class="grid gap-3 rounded-md border border-zinc-200 px-3 py-2 sm:grid-cols-[minmax(0,1fr)_minmax(12rem,18rem)] sm:items-center">
-                    <label class="flex min-w-0 items-center">
-                        <Checkbox v-model:checked="facilitatorAssignment(form, facilitator.id).selected" />
-                        <span class="ms-2 truncate text-sm font-medium text-zinc-800">{{ facilitator.name }}</span>
-                    </label>
-                    <TextInput
-                        v-model="facilitatorAssignment(form, facilitator.id).role_in_workshop"
-                        class="block w-full"
-                        placeholder="Role in workshop"
-                        :disabled="!facilitatorAssignment(form, facilitator.id).selected"
-                    />
+                <div v-for="facilitator in facilitators" :key="facilitator.id" class="space-y-3 rounded-md border border-zinc-200 px-3 py-3">
+                    <div class="grid gap-3 sm:grid-cols-[minmax(0,1fr)_minmax(12rem,18rem)] sm:items-center">
+                        <label class="flex min-w-0 items-center">
+                            <Checkbox v-model:checked="facilitatorAssignment(form, facilitator.id).selected" />
+                            <span class="ms-2 truncate text-sm font-medium text-zinc-800">{{ facilitator.name }}</span>
+                        </label>
+                        <TextInput
+                            v-model="facilitatorAssignment(form, facilitator.id).role_in_workshop"
+                            class="block w-full"
+                            placeholder="Role in workshop"
+                            :disabled="!facilitatorAssignment(form, facilitator.id).selected"
+                        />
+                    </div>
+                    <div :class="{ 'opacity-60': !facilitatorAssignment(form, facilitator.id).selected || !canEditFacilitatorReflection(facilitator.id) }">
+                        <InputLabel :for="`facilitator_reflection_${facilitator.id}`" value="Facilitator reflection" />
+                        <textarea
+                            :id="`facilitator_reflection_${facilitator.id}`"
+                            v-model="facilitatorAssignment(form, facilitator.id).facilitator_reflection"
+                            rows="4"
+                            class="mt-1 block w-full rounded-md border-zinc-300 text-sm shadow-sm focus:border-indigo-500 focus:ring-indigo-500"
+                            placeholder="Add observations about atmosphere, learning progress, blockers, and follow-up ideas."
+                            :disabled="!facilitatorAssignment(form, facilitator.id).selected || !canEditFacilitatorReflection(facilitator.id)"
+                        ></textarea>
+                    </div>
                 </div>
             </div>
             <InputError class="mt-2" :message="form.errors.facilitator_assignments" />

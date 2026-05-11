@@ -44,6 +44,7 @@ const form = useForm({
         facilitator_id: facilitator.id,
         selected: false,
         role_in_workshop: '',
+        facilitator_reflection: '',
     })),
     topic_ids: [],
     curriculum_ids: [],

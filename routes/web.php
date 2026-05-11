@@ -5,6 +5,7 @@ use App\Http\Controllers\Auth\ParticipantAuthenticatedSessionController;
 use App\Http\Controllers\Admin\AnswerOptionController;
 use App\Http\Controllers\Admin\BadgeController;
 use App\Http\Controllers\Admin\CurriculumController;
+use App\Http\Controllers\Admin\DashboardController;
 use App\Http\Controllers\Admin\EquipmentController;
 use App\Http\Controllers\Admin\FacilitatorController;
 use App\Http\Controllers\Admin\FeedbackQuestionController;
@@ -36,7 +37,7 @@ Route::middleware(['auth:web', 'role:'.User::TYPE_SUPER_ADMIN.','.User::TYPE_FAC
     Route::redirect('/dashboard', '/admin/dashboard')->name('dashboard');
 
     Route::prefix('admin')->name('admin.')->group(function () {
-        Route::get('dashboard', fn () => Inertia::render('Admin/Dashboard'))->name('dashboard');
+        Route::get('dashboard', DashboardController::class)->name('dashboard');
         Route::resource('workshops', WorkshopController::class)->except('show');
         Route::post('workshops/{workshop}/live/start-quiz/{quiz}', [WorkshopLiveSessionController::class, 'startQuiz'])->name('workshops.live.start-quiz');
         Route::post('workshops/{workshop}/live/end-quiz', [WorkshopLiveSessionController::class, 'endQuiz'])->name('workshops.live.end-quiz');

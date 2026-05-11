@@ -57,7 +57,7 @@ class WorkshopController extends Controller
             'created_by' => $request->user()?->id,
         ]);
 
-        $this->syncRelations($workshop, $validated);
+        $this->syncRelations($workshop, $validated, $request->user());
 
         return redirect()->route('admin.workshops.index');
     }
@@ -118,7 +118,7 @@ class WorkshopController extends Controller
         $validated = $this->validatedWorkshop($request);
 
         $workshop->update($validated['workshop']);
-        $this->syncRelations($workshop, $validated);
+        $this->syncRelations($workshop, $validated, $request->user());
 
         return redirect()->route('admin.workshops.index');
     }
@@ -232,6 +232,7 @@ class WorkshopController extends Controller
             'facilitator_assignments.*.facilitator_id' => ['required', 'exists:users,id'],
             'facilitator_assignments.*.selected' => ['boolean'],
             'facilitator_assignments.*.role_in_workshop' => ['nullable', 'string', 'max:255'],
+            'facilitator_assignments.*.facilitator_reflection' => ['nullable', 'string'],
             'topic_ids' => ['array'],
             'topic_ids.*' => ['exists:topics,id'],
             'curriculum_ids' => ['array'],
@@ -281,14 +282,23 @@ class WorkshopController extends Controller
     /**
      * @param  array<string, mixed>  $validated
      */
-    private function syncRelations(Workshop $workshop, array $validated): void
+    private function syncRelations(Workshop $workshop, array $validated, ?User $user): void
     {
+        $existingReflections = $workshop->facilitators()
+            ->get()
+            ->mapWithKeys(fn (User $facilitator) => [
+                $facilitator->id => $facilitator->pivot?->facilitator_reflection,
+            ]);
+
         $workshop->facilitators()->sync(
             collect($validated['facilitator_assignments'])
                 ->filter(fn (array $assignment) => (bool) ($assignment['selected'] ?? false))
                 ->mapWithKeys(fn (array $assignment) => [
                     $assignment['facilitator_id'] => [
                         'role_in_workshop' => $assignment['role_in_workshop'] ?? null,
+                        'facilitator_reflection' => $this->canEditFacilitatorReflection($user, (int) $assignment['facilitator_id'])
+                            ? ($assignment['facilitator_reflection'] ?? null)
+                            : $existingReflections->get((int) $assignment['facilitator_id']),
                     ],
                 ])
                 ->all()
@@ -300,6 +310,11 @@ class WorkshopController extends Controller
         $workshop->equipment()->sync($validated['equipment_ids']);
         $workshop->feedbackQuestions()->sync($validated['feedback_question_ids']);
         $this->syncBadges($workshop, $validated['badge_ids']);
+    }
+
+    private function canEditFacilitatorReflection(?User $user, int $facilitatorId): bool
+    {
+        return (bool) ($user?->isSuperAdmin() || (int) $user?->id === $facilitatorId);
     }
 
     /**
@@ -323,7 +338,7 @@ class WorkshopController extends Controller
     }
 
     /**
-     * @return list<array{facilitator_id: int, selected: bool, role_in_workshop: ?string}>
+     * @return list<array{facilitator_id: int, selected: bool, role_in_workshop: ?string, facilitator_reflection: ?string}>
      */
     private function facilitatorAssignments(Workshop $workshop): array
     {
@@ -338,6 +353,7 @@ class WorkshopController extends Controller
                 'facilitator_id' => $facilitator->id,
                 'selected' => $assigned->has($facilitator->id),
                 'role_in_workshop' => $assigned->get($facilitator->id)?->pivot?->role_in_workshop,
+                'facilitator_reflection' => $assigned->get($facilitator->id)?->pivot?->facilitator_reflection,
             ])
             ->values()
             ->all();
