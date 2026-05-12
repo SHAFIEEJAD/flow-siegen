@@ -53,6 +53,8 @@ Route::middleware(['auth:web', 'role:'.User::TYPE_SUPER_ADMIN.','.User::TYPE_FAC
         Route::resource('quizzes', QuizController::class);
         Route::resource('quizzes.questions', QuestionController::class)->except(['index'])->shallow();
         Route::resource('questions.answer-options', AnswerOptionController::class)->except(['index', 'show'])->shallow();
+        Route::post('equipment/{equipment}/report-issue', [EquipmentController::class, 'reportIssue'])->name('equipment.report-issue');
+        Route::patch('equipment/{equipment}/resolve-issue', [EquipmentController::class, 'resolveIssue'])->name('equipment.resolve-issue');
         Route::resource('equipment', EquipmentController::class)->except('show');
         Route::resource('badges', BadgeController::class)->except('show');
         Route::get('reports', fn () => Inertia::render('Admin/Reports/Index'))->name('reports.index');

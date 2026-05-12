@@ -33,7 +33,11 @@ class DashboardMetricsService
             ->whereNotNull('score')
             ->get();
         $equipmentIssues = WorkshopEquipment::query()
-            ->with('equipment:id,name,status,last_maintenance_date')
+            ->with([
+                'equipment:id,name,status,last_maintenance_date',
+                'workshop:id,title,workshop_date',
+                'reporter:id,name',
+            ])
             ->where('issue_reported', true)
             ->get();
 
@@ -378,11 +382,25 @@ class DashboardMetricsService
             ->where('last_maintenance_date', '<', now()->subMonths(6)->toDateString())
             ->orderBy('last_maintenance_date')
             ->limit(5)
-            ->get(['name', 'last_maintenance_date'])
+            ->get(['id', 'name', 'last_maintenance_date'])
             ->map(fn (Equipment $equipment) => [
+                'type' => 'maintenance_overdue',
+                'equipment_id' => $equipment->id,
                 'label' => $equipment->name,
                 'value' => $equipment->last_maintenance_date?->diffForHumans(),
             ]);
+
+        $reportedIssues = $equipmentIssues
+            ->filter(fn (WorkshopEquipment $issue) => $issue->equipment?->status === 'unavailable')
+            ->map(fn (WorkshopEquipment $issue) => [
+                'type' => 'reported_issue',
+                'equipment_id' => $issue->equipment_id,
+                'label' => $issue->equipment?->name ?: 'Unknown equipment',
+                'value' => $issue->notes ?: 'Reported issue',
+                'workshop' => $issue->workshop?->title,
+                'reported_by' => $issue->reporter?->name,
+            ])
+            ->values();
 
         return [
             'problematicEquipment' => $problematicEquipment->isNotEmpty() ? $problematicEquipment : collect([
@@ -390,8 +408,25 @@ class DashboardMetricsService
                 ['label' => '3D Printer #2', 'value' => 0],
                 ['label' => 'Mobile WiFi Router', 'value' => 0],
             ]),
-            'maintenanceOverdue' => $maintenanceOverdue,
-            'openIssues' => $equipmentIssues->count(),
+            'equipmentInventory' => Equipment::query()
+                ->withCount([
+                    'workshopEquipment as issue_count' => fn ($query) => $query->where('issue_reported', true),
+                ])
+                ->orderBy('type')
+                ->orderBy('name')
+                ->get(['id', 'name', 'type', 'model', 'status', 'location', 'last_maintenance_date'])
+                ->map(fn (Equipment $equipment) => [
+                    'id' => $equipment->id,
+                    'name' => $equipment->name,
+                    'type' => $equipment->type,
+                    'model' => $equipment->model,
+                    'status' => $equipment->status,
+                    'location' => $equipment->location,
+                    'last_maintenance_date' => $equipment->last_maintenance_date?->toDateString(),
+                    'issue_count' => $equipment->status === 'unavailable' ? (int) $equipment->issue_count : 0,
+                ]),
+            'maintenanceOverdue' => $reportedIssues->concat($maintenanceOverdue)->values(),
+            'openIssues' => $reportedIssues->count(),
             'issueTrend' => $equipmentIssues
                 ->groupBy(fn (WorkshopEquipment $issue) => $issue->created_at?->format('M y') ?: 'Unknown')
                 ->map(fn (Collection $issues, string $label) => ['label' => $label, 'value' => $issues->count()])

@@ -605,6 +605,10 @@ Fields:
 Relationships:
 - equipment belongs to many workshops through workshop_equipment
 
+Notes:
+- Dashboard issue reports set `equipment.status` to `unavailable`.
+- Resolving a dashboard issue sets `equipment.status` back to `available` while leaving the `workshop_equipment` issue record intact for history.
+
 ---
 
 ## workshop_equipment

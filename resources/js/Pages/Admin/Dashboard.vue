@@ -1,6 +1,6 @@
 <script setup>
-import { computed, ref } from 'vue';
-import { Head } from '@inertiajs/vue3';
+import { computed, defineAsyncComponent, ref } from 'vue';
+import { Head, useForm } from '@inertiajs/vue3';
 import AdminLayout from '../../Layouts/AdminLayout.vue';
 import ImpactMap from '../../Components/ImpactMap.vue';
 
@@ -15,11 +15,14 @@ const props = defineProps({
     },
 });
 
+const BusEquipmentViewer = defineAsyncComponent(() => import('../../Components/BusEquipmentViewer.vue'));
+const resolveForm = useForm({});
+
 const tabs = [
     { key: 'overview', label: 'Overview' },
-    { key: 'impact', label: 'Impact' },
+    { key: 'impact', label: 'Workshops Impact' },
     { key: 'feedback', label: 'Feedback' },
-    { key: 'operations', label: 'Operations' },
+    { key: 'operations', label: 'Equipment' },
 ];
 
 const activeTab = ref('overview');
@@ -101,6 +104,12 @@ const sentimentSegments = computed(() => {
 });
 
 const formatImprovement = (value) => value === null ? 'No paired quizzes yet' : `${Math.round(value) > 0 ? '+' : ''}${Math.round(value)}%`;
+
+const resolveIssue = (item) => {
+    resolveForm.patch(route('admin.equipment.resolve-issue', item.equipment_id), {
+        preserveScroll: true,
+    });
+};
 </script>
 
 <template>
@@ -328,10 +337,7 @@ const formatImprovement = (value) => value === null ? 'No paired quizzes yet' : 
         </section>
 
         <section v-if="activeTab === 'operations'" class="space-y-4">
-            <div>
-                <p class="text-sm font-medium text-teal-700">Equipment and operational health</p>
-                <h2 class="text-2xl font-semibold text-zinc-950">Infrastructure signals from the Mobile FabLab</h2>
-            </div>
+            <BusEquipmentViewer :equipment="dashboard.operations.equipmentInventory" />
 
             <div class="grid gap-4 lg:grid-cols-3">
                 <div class="rounded-lg border border-zinc-200 bg-white p-5 lg:col-span-2">
@@ -352,10 +358,22 @@ const formatImprovement = (value) => value === null ? 'No paired quizzes yet' : 
                 <div class="rounded-lg border border-zinc-200 bg-white p-5">
                     <h3 class="text-base font-semibold text-zinc-950">Maintenance overdue</h3>
                     <div v-if="dashboard.operations.maintenanceOverdue.length" class="mt-4 space-y-3">
-                        <p v-for="item in dashboard.operations.maintenanceOverdue" :key="item.label" class="flex items-start justify-between gap-3 text-sm">
-                            <span class="font-medium text-zinc-700">{{ item.label }}</span>
-                            <span class="text-right text-zinc-500">{{ item.value }}</span>
-                        </p>
+                        <div v-for="item in dashboard.operations.maintenanceOverdue" :key="`${item.type}-${item.equipment_id}-${item.label}`" class="flex items-start justify-between gap-3 text-sm">
+                            <span>
+                                <span class="block font-medium text-zinc-700">{{ item.label }}</span>
+                                <span class="block text-zinc-500">{{ item.value }}</span>
+                                <span v-if="item.workshop" class="block text-xs text-zinc-400">{{ item.workshop }}</span>
+                            </span>
+                            <button
+                                v-if="item.type === 'reported_issue'"
+                                type="button"
+                                class="rounded-md bg-green-600 px-3 py-1.5 text-xs font-medium text-white transition hover:bg-green-700 disabled:cursor-not-allowed disabled:opacity-60"
+                                :disabled="resolveForm.processing"
+                                @click="resolveIssue(item)"
+                            >
+                                Resolved
+                            </button>
+                        </div>
                     </div>
                     <p v-else class="mt-4 text-sm text-zinc-500">No overdue maintenance records.</p>
                 </div>
