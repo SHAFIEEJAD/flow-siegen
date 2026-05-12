@@ -1,7 +1,8 @@
 <script setup>
-import { computed } from 'vue';
+import { computed, ref } from 'vue';
 import { Head } from '@inertiajs/vue3';
 import AdminLayout from '../../Layouts/AdminLayout.vue';
+import ImpactMap from '../../Components/ImpactMap.vue';
 
 defineOptions({
     layout: AdminLayout,
@@ -15,26 +16,60 @@ const props = defineProps({
 });
 
 const tabs = [
-    { label: 'Overview', target: '#overview' },
-    { label: 'Activity', target: '#activity' },
-    { label: 'Impact', target: '#impact' },
-    { label: 'Feedback', target: '#feedback-intelligence' },
-    { label: 'Operations', target: '#operations' },
+    { key: 'overview', label: 'Overview' },
+    { key: 'impact', label: 'Impact' },
+    { key: 'feedback', label: 'Feedback' },
+    { key: 'operations', label: 'Operations' },
 ];
 
-const maxActivityValue = computed(() => Math.max(
-    1,
-    ...props.dashboard.activity.series.flatMap((series) => series.values),
-));
+const activeTab = ref('overview');
 
-const chartPoints = (values) => values
+const chartFrame = {
+    left: 62,
+    right: 970,
+    top: 42,
+    middle: 162,
+    bottom: 282,
+};
+
+const activitySeries = computed(() => props.dashboard.activity.series.map((series, index) => ({
+    ...series,
+    index,
+    max: Math.max(1, ...series.values.map((value) => Number(value || 0))),
+    latest: Number(series.values[series.values.length - 1] || 0),
+})));
+
+const chartPoints = (series) => series.values
     .map((value, index) => {
-        const x = values.length === 1 ? 50 : (index / (values.length - 1)) * 100;
-        const y = 92 - (Number(value) / maxActivityValue.value) * 76;
+        const x = series.values.length === 1
+            ? chartFrame.left
+            : chartFrame.left + (index / (series.values.length - 1)) * (chartFrame.right - chartFrame.left);
+        const y = Math.max(
+            chartFrame.top - 14,
+            Math.min(
+                chartFrame.bottom,
+                chartFrame.bottom - (Number(value) / series.max) * (chartFrame.bottom - chartFrame.top) - (series.index * 7),
+            ),
+        );
 
         return `${x},${y}`;
     })
     .join(' ');
+
+const chartPointObjects = (series) => series.values.map((value, index) => {
+    const x = series.values.length === 1
+        ? chartFrame.left
+        : chartFrame.left + (index / (series.values.length - 1)) * (chartFrame.right - chartFrame.left);
+    const y = Math.max(
+        chartFrame.top - 14,
+        Math.min(
+            chartFrame.bottom,
+            chartFrame.bottom - (Number(value) / series.max) * (chartFrame.bottom - chartFrame.top) - (series.index * 7),
+        ),
+    );
+
+    return { x, y, value };
+});
 
 const barWidth = (value, items) => {
     const max = Math.max(1, ...items.map((item) => Number(item.value || 0)));
@@ -72,28 +107,26 @@ const formatImprovement = (value) => value === null ? 'No paired quizzes yet' : 
     <Head title="FabLab Ecosystem Dashboard" />
 
     <section class="space-y-8">
-        <div class="space-y-5" id="overview">
-            <div class="flex flex-col gap-3 lg:flex-row lg:items-end lg:justify-between">
-                <div class="max-w-3xl">
-                    <p class="text-sm font-medium text-teal-700">Main dashboard</p>
-                    <h1 class="mt-1 text-3xl font-semibold text-zinc-950 sm:text-4xl">What is happening in the FabLab ecosystem right now?</h1>
-                    <p class="mt-3 text-base text-zinc-600">
-                        A research-oriented cockpit for longitudinal workshop activity, educational impact, qualitative feedback, and Mobile FabLab operational health.
-                    </p>
+        <div class="text-center">
+            <nav class="flex justify-center overflow-x-auto" aria-label="Dashboard sections">
+                <div class="inline-flex gap-2 rounded-lg border border-zinc-200 bg-white p-1">
+                    <button
+                        v-for="tab in tabs"
+                        :key="tab.key"
+                        type="button"
+                        class="whitespace-nowrap rounded-md px-4 py-2 text-sm font-medium transition"
+                        :class="activeTab === tab.key
+                            ? 'bg-teal-700 text-white shadow-sm'
+                            : 'text-zinc-600 hover:bg-zinc-100 hover:text-zinc-950'"
+                        @click="activeTab = tab.key"
+                    >
+                        {{ tab.label }}
+                    </button>
                 </div>
-            </div>
-
-            <nav class="flex gap-2 overflow-x-auto border-b border-zinc-200 pb-2" aria-label="Dashboard sections">
-                <a
-                    v-for="tab in tabs"
-                    :key="tab.target"
-                    :href="tab.target"
-                    class="whitespace-nowrap rounded-md px-3 py-2 text-sm font-medium text-zinc-600 transition hover:bg-white hover:text-teal-800"
-                >
-                    {{ tab.label }}
-                </a>
             </nav>
+        </div>
 
+        <section v-if="activeTab === 'overview'" class="space-y-6">
             <div class="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
                 <article v-for="kpi in dashboard.kpis" :key="kpi.label" class="rounded-lg border border-zinc-200 bg-white p-5">
                     <p class="text-sm font-medium text-zinc-500">{{ kpi.label }}</p>
@@ -101,50 +134,86 @@ const formatImprovement = (value) => value === null ? 'No paired quizzes yet' : 
                     <p class="mt-2 text-sm text-zinc-500">{{ kpi.detail }}</p>
                 </article>
             </div>
-        </div>
 
-        <section id="activity" class="space-y-4 scroll-mt-24">
-            <div>
-                <p class="text-sm font-medium text-teal-700">Workshop activity timeline</p>
-                <h2 class="text-2xl font-semibold text-zinc-950">Longitudinal ecosystem tracking</h2>
-            </div>
-
-            <div class="rounded-lg border border-zinc-200 bg-white p-5">
-                <div class="flex flex-wrap gap-4 text-sm">
-                    <span v-for="series in dashboard.activity.series" :key="series.label" class="flex items-center gap-2 text-zinc-600">
-                        <span class="h-3 w-3 rounded-full" :style="{ backgroundColor: series.color }"></span>
-                        {{ series.label }}
-                    </span>
+            <div class="space-y-4">
+                <div>
+                    <h2 class="text-2xl font-semibold text-zinc-950">Monthly activity overview</h2>
                 </div>
 
-                <div class="mt-6 overflow-x-auto">
-                    <svg viewBox="0 0 100 100" preserveAspectRatio="none" class="h-72 min-w-[760px] w-full">
-                        <line v-for="y in [16, 35, 54, 73, 92]" :key="y" x1="0" x2="100" :y1="y" :y2="y" stroke="#e4e4e7" stroke-width="0.35" />
-                        <polyline
-                            v-for="series in dashboard.activity.series"
-                            :key="series.label"
-                            :points="chartPoints(series.values)"
-                            fill="none"
-                            :stroke="series.color"
-                            stroke-width="1.8"
-                            stroke-linecap="round"
-                            stroke-linejoin="round"
-                        />
-                    </svg>
-                    <div class="grid min-w-[760px] grid-cols-12 gap-2 text-xs text-zinc-500">
-                        <span v-for="label in dashboard.activity.labels" :key="label">{{ label }}</span>
+                <div class="rounded-lg border border-zinc-200 bg-white p-5">
+                    <div class="flex flex-wrap gap-4 text-sm">
+                        <span v-for="series in activitySeries" :key="series.label" class="flex items-center gap-2 text-zinc-600">
+                            <span class="h-3 w-3 rounded-full" :style="{ backgroundColor: series.color }"></span>
+                            {{ series.label }}
+                            <span class="text-zinc-400">latest {{ series.latest }}</span>
+                        </span>
+                    </div>
+
+                    <div class="mt-6 overflow-x-auto">
+                        <svg viewBox="0 0 1000 320" class="h-80 min-w-[900px] w-full">
+                            <text x="18" y="24" fill="#71717a" font-size="14">Relative trend</text>
+                            <text x="516" y="318" fill="#71717a" font-size="14" text-anchor="middle">Month</text>
+                            <text x="18" y="47" fill="#a1a1aa" font-size="13">100%</text>
+                            <text x="26" y="167" fill="#a1a1aa" font-size="13">50%</text>
+                            <text x="34" y="287" fill="#a1a1aa" font-size="13">0%</text>
+
+                            <line
+                                v-for="y in [chartFrame.top, chartFrame.middle, chartFrame.bottom]"
+                                :key="y"
+                                :x1="chartFrame.left"
+                                :x2="chartFrame.right"
+                                :y1="y"
+                                :y2="y"
+                                stroke="#e4e4e7"
+                                stroke-width="1"
+                            />
+                            <line :x1="chartFrame.left" :x2="chartFrame.left" :y1="chartFrame.top" :y2="chartFrame.bottom" stroke="#d4d4d8" stroke-width="1" />
+                            <line :x1="chartFrame.left" :x2="chartFrame.right" :y1="chartFrame.bottom" :y2="chartFrame.bottom" stroke="#d4d4d8" stroke-width="1" />
+
+                            <g v-for="series in activitySeries" :key="series.label">
+                                <polyline
+                                    :points="chartPoints(series)"
+                                    fill="none"
+                                    :stroke="series.color"
+                                    :stroke-width="series.label === 'Participants' ? 3 : 2.4"
+                                    stroke-linecap="round"
+                                    stroke-linejoin="round"
+                                    vector-effect="non-scaling-stroke"
+                                />
+                                <circle
+                                    v-for="point in chartPointObjects(series)"
+                                    :key="`${series.label}-${point.x}`"
+                                    :cx="point.x"
+                                    :cy="point.y"
+                                    :r="series.label === 'Participants' ? 4.2 : 3.4"
+                                    fill="white"
+                                    :stroke="series.color"
+                                    :stroke-width="series.label === 'Participants' ? 2 : 1.6"
+                                    vector-effect="non-scaling-stroke"
+                                >
+                                    <title>{{ `${series.label}: ${point.value}` }}</title>
+                                </circle>
+                            </g>
+                        </svg>
+                        <div class="grid min-w-[900px] grid-cols-12 gap-2 pl-[6.2%] pr-[3%] text-xs text-zinc-500">
+                            <span v-for="label in dashboard.activity.labels" :key="label">{{ label }}</span>
+                        </div>
+                        <p class="mt-3 text-xs text-zinc-500">
+                            Each line is scaled to its own peak so workshops, feedback, and participants stay visible together.
+                        </p>
                     </div>
                 </div>
             </div>
         </section>
 
-        <section id="impact" class="space-y-4 scroll-mt-24">
+        <section v-if="activeTab === 'impact'" class="space-y-4">
             <div>
                 <p class="text-sm font-medium text-teal-700">Educational impact</p>
-                <h2 class="text-2xl font-semibold text-zinc-950">Learning signals for curriculum improvement</h2>
             </div>
 
-            <div class="grid gap-4 lg:grid-cols-3">
+            <ImpactMap :workshops="dashboard.impact.mapPoints" />
+
+            <div class="grid gap-4 lg:grid-cols-2 xl:grid-cols-4">
                 <article class="rounded-lg border border-zinc-200 bg-white p-5">
                     <p class="text-sm font-medium text-zinc-500">Average quiz score improvement</p>
                     <p class="mt-3 text-3xl font-semibold text-zinc-950">{{ formatImprovement(dashboard.impact.quizImprovement) }}</p>
@@ -152,9 +221,19 @@ const formatImprovement = (value) => value === null ? 'No paired quizzes yet' : 
                 </article>
 
                 <article class="rounded-lg border border-zinc-200 bg-white p-5">
-                    <p class="text-sm font-medium text-zinc-500">Top curriculum</p>
+                    <p class="text-sm font-medium text-zinc-500">Top curriculum by feedback</p>
                     <p class="mt-3 text-xl font-semibold text-zinc-950">{{ dashboard.impact.topCurriculum.label }}</p>
-                    <p class="mt-2 text-sm text-zinc-500">{{ dashboard.impact.topCurriculum.value }} workshop uses</p>
+                    <p class="mt-2 text-sm text-zinc-500">
+                        {{ dashboard.impact.topCurriculum.value !== null ? `${dashboard.impact.topCurriculum.value}/5 average from ${dashboard.impact.topCurriculum.feedback_count} ratings` : 'Waiting for curriculum ratings' }}
+                    </p>
+                </article>
+
+                <article class="rounded-lg border border-zinc-200 bg-white p-5">
+                    <p class="text-sm font-medium text-zinc-500">Top curriculum by quiz results</p>
+                    <p class="mt-3 text-xl font-semibold text-zinc-950">{{ dashboard.impact.topQuizCurriculum.label }}</p>
+                    <p class="mt-2 text-sm text-zinc-500">
+                        {{ dashboard.impact.topQuizCurriculum.value !== null ? `${dashboard.impact.topQuizCurriculum.value}% average from ${dashboard.impact.topQuizCurriculum.attempt_count} attempts` : 'Waiting for quiz results' }}
+                    </p>
                 </article>
 
                 <article class="rounded-lg border border-zinc-200 bg-white p-5">
@@ -166,23 +245,9 @@ const formatImprovement = (value) => value === null ? 'No paired quizzes yet' : 
                 </article>
             </div>
 
-            <div class="rounded-lg border border-zinc-200 bg-white p-5">
-                <h3 class="text-base font-semibold text-zinc-950">Most engaging topics</h3>
-                <div class="mt-4 space-y-3">
-                    <div v-for="topic in dashboard.impact.topTopics" :key="topic.label" class="space-y-1">
-                        <div class="flex items-center justify-between gap-4 text-sm">
-                            <span class="font-medium text-zinc-700">{{ topic.label }}</span>
-                            <span class="text-zinc-500">{{ topic.value }}</span>
-                        </div>
-                        <div class="h-2 rounded-full bg-zinc-100">
-                            <div class="h-2 rounded-full bg-blue-600" :style="{ width: barWidth(topic.value, dashboard.impact.topTopics) }"></div>
-                        </div>
-                    </div>
-                </div>
-            </div>
         </section>
 
-        <section id="feedback-intelligence" class="space-y-4 scroll-mt-24">
+        <section v-if="activeTab === 'feedback'" class="space-y-4">
             <div>
                 <p class="text-sm font-medium text-teal-700">Qualitative feedback intelligence</p>
                 <h2 class="text-2xl font-semibold text-zinc-950">Themes, bottlenecks, complaints, and sentiment</h2>
@@ -262,7 +327,7 @@ const formatImprovement = (value) => value === null ? 'No paired quizzes yet' : 
             </div>
         </section>
 
-        <section id="operations" class="space-y-4 scroll-mt-24">
+        <section v-if="activeTab === 'operations'" class="space-y-4">
             <div>
                 <p class="text-sm font-medium text-teal-700">Equipment and operational health</p>
                 <h2 class="text-2xl font-semibold text-zinc-950">Infrastructure signals from the Mobile FabLab</h2>

@@ -27,6 +27,8 @@ const form = useForm({
     title: '',
     description: '',
     workshop_location: '',
+    latitude: '',
+    longitude: '',
     workshop_date: '',
     starting_time: '',
     ending_time: '',

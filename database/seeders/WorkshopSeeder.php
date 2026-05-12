@@ -154,6 +154,7 @@ class WorkshopSeeder extends Seeder
             'organization' => $organization,
             'description' => "Seeded workshop for {$title}.",
             'workshop_location' => $location,
+            ...$this->coordinatesFor($title, $organization, $location),
             'workshop_date' => $baseDate->copy()->addDays($dayOffset)->toDateString(),
             'starting_time' => '10:00',
             'ending_time' => '13:00',
@@ -174,6 +175,53 @@ class WorkshopSeeder extends Seeder
             'equipment_types' => $equipmentTypes,
             'badge_count' => 2,
             'feedback_count' => 4,
+        ];
+    }
+
+    /**
+     * @return array{latitude: float|null, longitude: float|null}
+     */
+    private function coordinatesFor(string $title, string $organization, string $location): array
+    {
+        $coordinates = [
+            'Intro to 3D Printing at Loehrtor' => [50.8756, 8.0208],
+            'Arduino LED Lab BlueBox' => [50.8721, 8.0182],
+            'AI Prompting for Study Projects' => [50.9118, 8.0247],
+            'Laser Safety Mobile Demo' => [50.9608, 7.9881],
+            '3D Scanning Objects Workshop' => [50.8788, 8.0135],
+            'Sustainable Printing Challenge' => [50.8695, 8.0297],
+            'Arduino Sensor Data Morning' => [50.8841, 8.0414],
+            'AI Ethics Discussion Lab' => [50.8668, 8.0069],
+            'Laser Design Workflow Afternoon' => [50.9557, 7.9978],
+            'Scan Cleanup for Printable Models' => [50.9007, 8.0284],
+            'Arduino Debugging Clinic' => [50.8324, 8.0202],
+            'Capstone Sprint Bus Day' => [50.9135, 8.1084],
+            '3D Printing Post Reflection' => [50.8159, 8.1005],
+            'Arduino Post Assessment Session' => [51.0525, 8.3917],
+            'AI Concepts Reflection Circle' => [50.9333, 8.4167],
+            'Laser and Arduino Sign Build' => [50.9895, 8.2522],
+            'AI and Fabrication Ideas Lab' => [50.9094, 7.9956],
+            'Scanning Heritage Objects' => [50.7960, 7.8727],
+            'Mobile FabLab Open Workshop' => [50.9767, 7.9838],
+            'Advanced Prototype Showcase' => [50.8892, 8.0758],
+            'Gymnasium Am Löhrtor' => [50.8756, 8.0208],
+            'Jugendzentrum BlueBox Siegen' => [50.8721, 8.0182],
+            'Universität Siegen' => [50.9118, 8.0247],
+            'Mittelstand Digital Werkstatt GmbH' => [50.9608, 7.9881],
+            'Siegen' => [50.8748, 8.0243],
+            'Kreuztal' => [50.9608, 7.9881],
+            'Netphen' => [50.9135, 8.1084],
+            'Wilnsdorf' => [50.8162, 8.1002],
+            'Bad Berleburg' => [51.0525, 8.3917],
+            'Bad Laasphe' => [50.9333, 8.4167],
+            'Erndtebrück' => [50.9895, 8.2522],
+        ];
+
+        [$latitude, $longitude] = $coordinates[$title] ?? $coordinates[$organization] ?? $coordinates[$location] ?? [null, null];
+
+        return [
+            'latitude' => $latitude,
+            'longitude' => $longitude,
         ];
     }
 

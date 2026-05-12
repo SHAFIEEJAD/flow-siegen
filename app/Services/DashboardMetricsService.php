@@ -29,7 +29,7 @@ class DashboardMetricsService
             ->get();
         $feedback = ParticipantFeedback::query()->get();
         $quizAttempts = QuizAttempt::query()
-            ->with('quiz:id,curriculum_id,title,quiz_type')
+            ->with('quiz.curriculum:id,title,version')
             ->whereNotNull('score')
             ->get();
         $equipmentIssues = WorkshopEquipment::query()
@@ -115,21 +115,30 @@ class DashboardMetricsService
                         ->count())->values(),
                 ],
                 [
-                    'label' => 'Participants',
-                    'color' => '#2563eb',
-                    'values' => $months->map(fn (Carbon $month) => $workshops
-                        ->filter(fn (Workshop $workshop) => $workshop->workshop_date?->isSameMonth($month))
-                        ->sum(fn (Workshop $workshop) => $workshop->actual_participants_count ?: $workshop->participants_count ?? 0))->values(),
-                ],
-                [
                     'label' => 'Feedback',
                     'color' => '#c2410c',
                     'values' => $months->map(fn (Carbon $month) => $feedback
                         ->filter(fn (ParticipantFeedback $item) => ($item->submitted_at ?: $item->created_at)?->isSameMonth($month))
                         ->count())->values(),
                 ],
+                [
+                    'label' => 'Participants',
+                    'color' => '#2563eb',
+                    'values' => $months->map(fn (Carbon $month) => $workshops
+                        ->filter(fn (Workshop $workshop) => $workshop->workshop_date?->isSameMonth($month))
+                        ->sum(fn (Workshop $workshop) => $this->workshopParticipantTotal($workshop)))->values(),
+                ],
             ],
         ];
+    }
+
+    private function workshopParticipantTotal(Workshop $workshop): int
+    {
+        if ((int) $workshop->actual_participants_count > 0) {
+            return (int) $workshop->actual_participants_count;
+        }
+
+        return (int) ($workshop->participants_count ?? 0);
     }
 
     /**
@@ -140,13 +149,7 @@ class DashboardMetricsService
      */
     private function educationalImpact(Collection $workshops, Collection $feedback, Collection $quizAttempts): array
     {
-        $topCurriculum = $workshops
-            ->flatMap->curricula
-            ->countBy(fn (Curriculum $curriculum) => $curriculum->title.' v'.$curriculum->version)
-            ->sortDesc()
-            ->take(1)
-            ->map(fn (int $count, string $label) => ['label' => $label, 'value' => $count])
-            ->first();
+        $topCurriculum = $this->topRatedCurriculum($workshops, $feedback);
 
         $topTopics = $workshops
             ->flatMap->topics
@@ -174,7 +177,9 @@ class DashboardMetricsService
 
         return [
             'quizImprovement' => $this->quizImprovement($quizAttempts),
-            'topCurriculum' => $topCurriculum ?: ['label' => 'No curriculum activity yet', 'value' => 0],
+            'mapPoints' => $this->impactMapPoints($workshops, $feedback),
+            'topCurriculum' => $topCurriculum ?: ['label' => 'No rated curriculum yet', 'value' => null],
+            'topQuizCurriculum' => $this->topQuizCurriculum($quizAttempts) ?: ['label' => 'No quiz results yet', 'value' => null],
             'topTopics' => $topTopics->isNotEmpty() ? $topTopics : collect([
                 ['label' => '3D Printing', 'value' => 0],
                 ['label' => 'AI & Robotics', 'value' => 0],
@@ -182,6 +187,113 @@ class DashboardMetricsService
             ]),
             'highestRatedFacilitator' => $facilitatorRatings ?: ['label' => 'No facilitator ratings yet', 'value' => null],
         ];
+    }
+
+    /**
+     * @param  Collection<int, Workshop>  $workshops
+     * @param  Collection<int, ParticipantFeedback>  $feedback
+     * @return array{label: string, value: float, feedback_count: int}|null
+     */
+    private function topRatedCurriculum(Collection $workshops, Collection $feedback): ?array
+    {
+        return $workshops
+            ->flatMap(function (Workshop $workshop) use ($feedback) {
+                $workshopFeedback = $feedback
+                    ->where('workshop_id', $workshop->id)
+                    ->whereNotNull('rating_overall');
+
+                return $workshop->curricula->map(fn (Curriculum $curriculum) => [
+                    'id' => $curriculum->id,
+                    'label' => $curriculum->title.' v'.$curriculum->version,
+                    'ratings' => $workshopFeedback->pluck('rating_overall'),
+                ]);
+            })
+            ->filter(fn (array $item) => $item['ratings']->isNotEmpty())
+            ->groupBy('id')
+            ->map(function (Collection $items) {
+                $ratings = $items->flatMap(fn (array $item) => $item['ratings']);
+
+                return [
+                    'label' => $items->first()['label'],
+                    'value' => round($ratings->avg(), 1),
+                    'feedback_count' => $ratings->count(),
+                ];
+            })
+            ->sort(fn (array $first, array $second) => [$second['value'], $second['feedback_count']] <=> [$first['value'], $first['feedback_count']])
+            ->values()
+            ->first();
+    }
+
+    /**
+     * @param  Collection<int, QuizAttempt>  $quizAttempts
+     * @return array{label: string, value: float, attempt_count: int}|null
+     */
+    private function topQuizCurriculum(Collection $quizAttempts): ?array
+    {
+        return $quizAttempts
+            ->filter(fn (QuizAttempt $attempt) => $attempt->quiz?->curriculum && (float) ($attempt->quiz?->max_score ?? 0) > 0)
+            ->groupBy(fn (QuizAttempt $attempt) => $attempt->quiz->curriculum->id)
+            ->map(function (Collection $attempts) {
+                $firstAttempt = $attempts->first();
+                $curriculum = $firstAttempt->quiz->curriculum;
+                $percentages = $attempts->map(fn (QuizAttempt $attempt) => ((float) $attempt->score / (float) $attempt->quiz->max_score) * 100);
+
+                return [
+                    'label' => $curriculum->title.' v'.$curriculum->version,
+                    'value' => round($percentages->avg()),
+                    'attempt_count' => $attempts->count(),
+                ];
+            })
+            ->sort(fn (array $first, array $second) => [$second['value'], $second['attempt_count']] <=> [$first['value'], $first['attempt_count']])
+            ->values()
+            ->first();
+    }
+
+    /**
+     * @param  Collection<int, Workshop>  $workshops
+     * @param  Collection<int, ParticipantFeedback>  $feedback
+     * @return Collection<int, array<string, mixed>>
+     */
+    private function impactMapPoints(Collection $workshops, Collection $feedback): Collection
+    {
+        return $workshops
+            ->filter(fn (Workshop $workshop) => $workshop->latitude !== null && $workshop->longitude !== null)
+            ->map(function (Workshop $workshop) use ($feedback) {
+                $workshopFeedback = $feedback
+                    ->where('workshop_id', $workshop->id)
+                    ->whereNotNull('rating_overall');
+                $rating = $workshopFeedback->avg('rating_overall');
+
+                $rating = $rating ? round($rating, 1) : null;
+                $participants = $this->workshopParticipantTotal($workshop);
+
+                return [
+                    'id' => $workshop->id,
+                    'name' => $workshop->title,
+                    'location' => $workshop->workshop_location,
+                    'date' => $workshop->workshop_date?->toDateString(),
+                    'coordinates' => [(float) $workshop->longitude, (float) $workshop->latitude],
+                    'participants' => $participants,
+                    'expected_participants' => (int) ($workshop->expected_participants_count ?? 0),
+                    'feedback_count' => $workshopFeedback->count(),
+                    'rating' => $rating,
+                    'level' => $this->impactLevel($rating, $participants),
+                    'curricula' => $workshop->curricula
+                        ->map(fn (Curriculum $curriculum) => $curriculum->title.' v'.$curriculum->version)
+                        ->values(),
+                    'topics' => $workshop->topics->pluck('title')->values(),
+                ];
+            })
+            ->values();
+    }
+
+    private function impactLevel(?float $rating, int $participants): string
+    {
+        if ($rating === null) {
+            return 'medium';
+        }
+
+        return $rating >= 3.5 ? 'high' : 'low';
     }
 
     /**

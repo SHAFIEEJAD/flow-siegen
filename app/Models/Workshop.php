@@ -17,6 +17,8 @@ class Workshop extends Model
         'title',
         'description',
         'workshop_location',
+        'latitude',
+        'longitude',
         'workshop_date',
         'starting_time',
         'ending_time',
@@ -37,6 +39,8 @@ class Workshop extends Model
     {
         return [
             'workshop_date' => 'date',
+            'latitude' => 'decimal:7',
+            'longitude' => 'decimal:7',
             'is_dynamic_feedback' => 'boolean',
             'power_available' => 'boolean',
             'toilet_available' => 'boolean',

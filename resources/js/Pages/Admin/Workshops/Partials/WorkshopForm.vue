@@ -202,6 +202,19 @@ const selectedCount = (form, ids) => {
                 </div>
             </div>
 
+            <div class="grid gap-4 sm:grid-cols-2">
+                <div>
+                    <InputLabel for="latitude" value="Latitude" />
+                    <TextInput id="latitude" v-model="form.latitude" type="number" step="0.0000001" min="-90" max="90" class="mt-1 block w-full" />
+                    <InputError class="mt-2" :message="form.errors.latitude" />
+                </div>
+                <div>
+                    <InputLabel for="longitude" value="Longitude" />
+                    <TextInput id="longitude" v-model="form.longitude" type="number" step="0.0000001" min="-180" max="180" class="mt-1 block w-full" />
+                    <InputError class="mt-2" :message="form.errors.longitude" />
+                </div>
+            </div>
+
             <div class="grid gap-3 sm:grid-cols-3">
                 <label class="flex items-center rounded-md border border-zinc-200 px-3 py-2">
                     <Checkbox v-model:checked="form.power_available" />

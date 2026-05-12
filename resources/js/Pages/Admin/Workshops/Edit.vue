@@ -30,6 +30,8 @@ const form = useForm({
     title: props.workshop.title || '',
     description: props.workshop.description || '',
     workshop_location: props.workshop.workshop_location || '',
+    latitude: props.workshop.latitude || '',
+    longitude: props.workshop.longitude || '',
     workshop_date: props.workshop.workshop_date || '',
     starting_time: props.workshop.starting_time || '',
     ending_time: props.workshop.ending_time || '',
