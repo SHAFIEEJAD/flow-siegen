@@ -123,9 +123,15 @@ const selectedCount = (form, ids) => {
 </script>
 
 <template>
-    <form class="space-y-5 rounded-lg border border-zinc-200 bg-white p-5" @submit.prevent="$emit('submit')">
-        <div class="space-y-4">
-            <h2 class="text-sm font-semibold text-zinc-950">Core details</h2>
+    <form class="space-y-4" @submit.prevent="$emit('submit')">
+        <details open class="group overflow-hidden rounded-lg border border-zinc-200 bg-white">
+            <summary class="flex cursor-pointer list-none items-center justify-between gap-4 px-5 py-4">
+                <h2 class="text-base font-semibold text-zinc-950">Core details</h2>
+                <span class="text-sm font-medium text-zinc-500 group-open:hidden">Expand</span>
+                <span class="text-sm font-medium text-zinc-500 group-open:inline hidden">Collapse</span>
+            </summary>
+
+            <div class="space-y-4 border-t border-zinc-100 p-5">
 
             <div>
                 <InputLabel for="title" value="Title" />
@@ -161,10 +167,17 @@ const selectedCount = (form, ids) => {
                     <InputError class="mt-2" :message="form.errors.related_workshop_id" />
                 </div>
             </div>
-        </div>
+            </div>
+        </details>
 
-        <div class="space-y-4 border-t border-zinc-100 pt-5">
-            <h2 class="text-sm font-semibold text-zinc-950">Schedule and logistics</h2>
+        <details open class="group overflow-hidden rounded-lg border border-zinc-200 bg-white">
+            <summary class="flex cursor-pointer list-none items-center justify-between gap-4 px-5 py-4">
+                <h2 class="text-base font-semibold text-zinc-950">Schedule and logistics</h2>
+                <span class="text-sm font-medium text-zinc-500 group-open:hidden">Expand</span>
+                <span class="text-sm font-medium text-zinc-500 group-open:inline hidden">Collapse</span>
+            </summary>
+
+            <div class="space-y-4 border-t border-zinc-100 p-5">
 
             <div class="grid gap-4 sm:grid-cols-3">
                 <div>
@@ -242,10 +255,17 @@ const selectedCount = (form, ids) => {
                     <InputError class="mt-2" :message="form.errors.bus_parking_condition" />
                 </div>
             </div>
-        </div>
+            </div>
+        </details>
 
-        <div class="space-y-4 border-t border-zinc-100 pt-5">
-            <h2 class="text-sm font-semibold text-zinc-950">Participants and feedback</h2>
+        <details open class="group overflow-hidden rounded-lg border border-zinc-200 bg-white">
+            <summary class="flex cursor-pointer list-none items-center justify-between gap-4 px-5 py-4">
+                <h2 class="text-base font-semibold text-zinc-950">Participants and feedback</h2>
+                <span class="text-sm font-medium text-zinc-500 group-open:hidden">Expand</span>
+                <span class="text-sm font-medium text-zinc-500 group-open:inline hidden">Collapse</span>
+            </summary>
+
+            <div class="space-y-4 border-t border-zinc-100 p-5">
 
             <div class="grid gap-4 sm:grid-cols-3">
                 <div>
@@ -255,12 +275,14 @@ const selectedCount = (form, ids) => {
                 </div>
                 <div>
                     <InputLabel for="actual_participants_count" value="Actual participants" />
-                    <TextInput id="actual_participants_count" v-model="form.actual_participants_count" type="number" min="0" class="mt-1 block w-full" />
+                    <TextInput id="actual_participants_count" v-model="form.actual_participants_count" type="number" min="0" readonly class="mt-1 block w-full bg-zinc-50 text-zinc-500" />
+                    <p class="mt-1 text-xs text-zinc-500">Calculated from registered workshop participants.</p>
                     <InputError class="mt-2" :message="form.errors.actual_participants_count" />
                 </div>
                 <div>
                     <InputLabel for="received_feedback_count" value="Received feedback" />
-                    <TextInput id="received_feedback_count" v-model="form.received_feedback_count" type="number" min="0" class="mt-1 block w-full" />
+                    <TextInput id="received_feedback_count" v-model="form.received_feedback_count" type="number" min="0" readonly class="mt-1 block w-full bg-zinc-50 text-zinc-500" />
+                    <p class="mt-1 text-xs text-zinc-500">Calculated from submitted feedback records.</p>
                     <InputError class="mt-2" :message="form.errors.received_feedback_count" />
                 </div>
             </div>
@@ -282,10 +304,17 @@ const selectedCount = (form, ids) => {
                     <InputError class="mt-2" :message="form.errors.feedback_question_ids" />
                 </div>
             </div>
-        </div>
+            </div>
+        </details>
 
-        <div class="space-y-4 border-t border-zinc-100 pt-5">
-            <h2 class="text-sm font-semibold text-zinc-950">Facilitators</h2>
+        <details open class="group overflow-hidden rounded-lg border border-zinc-200 bg-white">
+            <summary class="flex cursor-pointer list-none items-center justify-between gap-4 px-5 py-4">
+                <h2 class="text-base font-semibold text-zinc-950">Facilitators</h2>
+                <span class="text-sm font-medium text-zinc-500 group-open:hidden">Expand</span>
+                <span class="text-sm font-medium text-zinc-500 group-open:inline hidden">Collapse</span>
+            </summary>
+
+            <div class="space-y-4 border-t border-zinc-100 p-5">
 
             <div class="space-y-2">
                 <div v-for="facilitator in facilitators" :key="facilitator.id" class="space-y-3 rounded-md border border-zinc-200 px-3 py-3">
@@ -315,10 +344,17 @@ const selectedCount = (form, ids) => {
                 </div>
             </div>
             <InputError class="mt-2" :message="form.errors.facilitator_assignments" />
-        </div>
+            </div>
+        </details>
 
-        <div class="space-y-4 border-t border-zinc-100 pt-5">
-            <h2 class="text-sm font-semibold text-zinc-950">Topics and curricula</h2>
+        <details open class="group overflow-hidden rounded-lg border border-zinc-200 bg-white">
+            <summary class="flex cursor-pointer list-none items-center justify-between gap-4 px-5 py-4">
+                <h2 class="text-base font-semibold text-zinc-950">Topics and curricula</h2>
+                <span class="text-sm font-medium text-zinc-500 group-open:hidden">Expand</span>
+                <span class="text-sm font-medium text-zinc-500 group-open:inline hidden">Collapse</span>
+            </summary>
+
+            <div class="space-y-4 border-t border-zinc-100 p-5">
 
             <div>
                 <InputLabel value="Topics" />
@@ -359,10 +395,17 @@ const selectedCount = (form, ids) => {
                 </div>
                 <InputError class="mt-2" :message="form.errors.quiz_ids" />
             </div>
-        </div>
+            </div>
+        </details>
 
-        <div class="space-y-4 border-t border-zinc-100 pt-5">
-            <h2 class="text-sm font-semibold text-zinc-950">Equipment and badges</h2>
+        <details open class="group overflow-hidden rounded-lg border border-zinc-200 bg-white">
+            <summary class="flex cursor-pointer list-none items-center justify-between gap-4 px-5 py-4">
+                <h2 class="text-base font-semibold text-zinc-950">Equipment and badges</h2>
+                <span class="text-sm font-medium text-zinc-500 group-open:hidden">Expand</span>
+                <span class="text-sm font-medium text-zinc-500 group-open:inline hidden">Collapse</span>
+            </summary>
+
+            <div class="space-y-4 border-t border-zinc-100 p-5">
 
             <div>
                 <div class="flex items-center justify-between gap-3">
@@ -413,9 +456,10 @@ const selectedCount = (form, ids) => {
                 </div>
                 <InputError class="mt-2" :message="form.errors.badge_ids" />
             </div>
-        </div>
+            </div>
+        </details>
 
-        <div class="flex justify-end gap-3 border-t border-zinc-100 pt-5">
+        <div class="flex justify-end gap-3 rounded-lg border border-zinc-200 bg-white p-5">
             <Link :href="route('admin.workshops.index')" class="rounded-md border border-zinc-300 px-3 py-2 text-sm font-medium text-zinc-700">
                 Cancel
             </Link>

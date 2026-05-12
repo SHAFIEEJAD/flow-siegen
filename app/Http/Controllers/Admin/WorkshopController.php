@@ -28,12 +28,14 @@ class WorkshopController extends Controller
         return Inertia::render('Admin/Workshops/Index', [
             'workshops' => Workshop::query()
                 ->with(['organization:id,name,type', 'creator:id,name,email'])
-                ->withCount(['facilitators', 'topics', 'curricula', 'quizzes', 'equipment', 'badges', 'feedbackQuestions', 'participants'])
+                ->withCount(['facilitators', 'topics', 'curricula', 'quizzes', 'equipment', 'badges', 'feedbackQuestions', 'participants', 'participantFeedback'])
                 ->latest('workshop_date')
                 ->latest()
                 ->get()
                 ->map(fn (Workshop $workshop) => [
                     ...$workshop->toArray(),
+                    'actual_participants_count' => $workshop->participants_count,
+                    'received_feedback_count' => $workshop->participant_feedback_count,
                     'workshop_date' => $workshop->workshop_date?->toDateString(),
                     'starting_time' => $this->timePayload($workshop->starting_time),
                     'ending_time' => $this->timePayload($workshop->ending_time),
@@ -64,7 +66,8 @@ class WorkshopController extends Controller
 
     public function edit(Workshop $workshop): Response
     {
-        $workshop->load(['facilitators', 'topics', 'curricula', 'quizzes', 'equipment', 'badges', 'feedbackQuestions', 'liveSession.activeQuiz']);
+        $workshop->load(['facilitators', 'topics', 'curricula', 'quizzes', 'equipment', 'badges', 'feedbackQuestions', 'liveSession.activeQuiz'])
+            ->loadCount(['participants', 'participantFeedback']);
 
         return Inertia::render('Admin/Workshops/Edit', [
             ...$this->formOptions(),
@@ -82,8 +85,6 @@ class WorkshopController extends Controller
                     'longitude',
                     'is_dynamic_feedback',
                     'expected_participants_count',
-                    'actual_participants_count',
-                    'received_feedback_count',
                     'indoor_or_outdoor',
                     'power_available',
                     'toilet_available',
@@ -94,6 +95,8 @@ class WorkshopController extends Controller
                 'workshop_date' => $workshop->workshop_date?->toDateString(),
                 'starting_time' => $this->timePayload($workshop->starting_time),
                 'ending_time' => $this->timePayload($workshop->ending_time),
+                'actual_participants_count' => $workshop->participants_count,
+                'received_feedback_count' => $workshop->participant_feedback_count,
                 'facilitator_assignments' => $this->facilitatorAssignments($workshop),
                 'topic_ids' => $workshop->topics->pluck('id')->all(),
                 'curriculum_ids' => $workshop->curricula->pluck('id')->all(),
@@ -224,8 +227,6 @@ class WorkshopController extends Controller
             'ending_time' => ['nullable', 'date_format:H:i', 'after:starting_time'],
             'is_dynamic_feedback' => ['boolean'],
             'expected_participants_count' => ['nullable', 'integer', 'min:0'],
-            'actual_participants_count' => ['nullable', 'integer', 'min:0'],
-            'received_feedback_count' => ['nullable', 'integer', 'min:0'],
             'indoor_or_outdoor' => ['nullable', Rule::in(collect($this->locationOptions())->pluck('value')->all())],
             'power_available' => ['boolean'],
             'toilet_available' => ['boolean'],
@@ -266,8 +267,6 @@ class WorkshopController extends Controller
                 'ending_time',
                 'is_dynamic_feedback',
                 'expected_participants_count',
-                'actual_participants_count',
-                'received_feedback_count',
                 'indoor_or_outdoor',
                 'power_available',
                 'toilet_available',
