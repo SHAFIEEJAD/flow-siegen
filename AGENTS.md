@@ -65,3 +65,43 @@ For future LLM features:
 - Use structured JSON output for extracted themes, problems, positives, and summaries.
 - Do not overwrite original qualitative data.
 - Keep model name and processing timestamp.
+
+### Feedback NLP Service
+
+An external NLP microservice is available for workshop feedback analysis.
+
+- Source repository: `https://github.com/SHAFIEEJAD/flow-siegen-feedback-nlp-service`
+- Production base URL: `https://nlp.jaddini.me`
+- Health endpoint: `GET /health`
+- Readiness endpoint: `GET /ready`
+- Analysis endpoint: `POST /analyze-feedback`
+- Auth: send the shared secret in the `X-API-Key` header.
+- Never commit the API key. Store it in Laravel `.env`, for example `FEEDBACK_NLP_API_KEY`, and read it through config.
+
+Example request:
+
+```bash
+curl -X POST https://nlp.jaddini.me/analyze-feedback \
+  -H "Content-Type: application/json" \
+  -H "X-API-Key: replace-with-some-random-token" \
+  -d '{
+    "language": "en",
+    "feedback": [
+      "The wrkshp were terrible.",
+      "The trainer was very rude and not helpful at all."
+    ],
+    "context": {
+      "workshop": "FLOW Siegen"
+    }
+  }'
+```
+
+Laravel integration guidance:
+
+- Put reusable HTTP calls in a service class, not directly in controllers.
+- Configure the base URL and API key via environment/config values.
+- Send raw feedback text plus useful context such as workshop title, language, topics, organization, and date.
+- Persist the raw feedback unchanged in existing feedback tables.
+- Store NLP output separately with model/service metadata and processing timestamp.
+- Handle service failures gracefully; feedback submission and admin pages must still work if the NLP service is unavailable.
+- Prefer async/background processing for bulk analysis or dashboard refreshes.
