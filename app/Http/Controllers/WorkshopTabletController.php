@@ -38,6 +38,7 @@ class WorkshopTabletController extends Controller
         ]);
 
         $workshop = $this->currentWorkshop();
+        abort_unless($workshop, 409);
 
         $lookup = filled($validated['email'] ?? null)
             ? ['email' => $validated['email']]
@@ -157,6 +158,10 @@ class WorkshopTabletController extends Controller
             'score' => $attempt->participantAnswers()->sum('points_awarded'),
         ]);
 
+        $workshop->update([
+            'status' => Workshop::STATUS_ONGOING,
+        ]);
+
         return response()->json($this->statePayload($request));
     }
 
@@ -199,6 +204,7 @@ class WorkshopTabletController extends Controller
 
         $workshop->update([
             'received_feedback_count' => ParticipantFeedback::query()->where('workshop_id', $workshop->id)->count(),
+            'status' => Workshop::STATUS_ONGOING,
         ]);
 
         return response()->json($this->statePayload($request));
@@ -232,6 +238,7 @@ class WorkshopTabletController extends Controller
 
         $workshop->update([
             'received_feedback_count' => ParticipantFeedback::query()->where('workshop_id', $workshop->id)->count(),
+            'status' => Workshop::STATUS_ONGOING,
         ]);
 
         return response()->json($this->statePayload($request));
@@ -300,6 +307,7 @@ class WorkshopTabletController extends Controller
 
         $workshop->update([
             'received_feedback_count' => ParticipantFeedback::query()->where('workshop_id', $workshop->id)->count(),
+            'status' => Workshop::STATUS_ONGOING,
         ]);
 
         return response()->json($this->statePayload($request));
@@ -368,21 +376,10 @@ class WorkshopTabletController extends Controller
     private function currentWorkshop(): ?Workshop
     {
         return Workshop::query()
-            ->whereHas('liveSession', fn ($query) => $query
-                ->where('is_feedback_open', true)
-                ->orWhereIn('status', [
-                    WorkshopLiveSession::STATUS_QUIZ_ACTIVE,
-                    WorkshopLiveSession::STATUS_QUIZ_ENDED,
-                ]))
+            ->whereIn('status', [Workshop::STATUS_OPEN, Workshop::STATUS_ONGOING])
             ->with('liveSession')
             ->latest('updated_at')
-            ->first()
-            ?: Workshop::query()
-                ->with('liveSession')
-                ->orderByRaw('workshop_date is null')
-                ->orderByDesc('workshop_date')
-                ->latest()
-                ->first();
+            ->first();
     }
 
     private function sessionParticipant(Request $request): ?Participant

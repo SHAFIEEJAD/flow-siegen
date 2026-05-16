@@ -27,6 +27,7 @@ const form = useForm({
     organization_id: props.workshop.organization_id || '',
     group_type_id: props.workshop.group_type_id || '',
     related_workshop_id: props.workshop.related_workshop_id || '',
+    status: props.workshop.status || 'closed',
     title: props.workshop.title || '',
     description: props.workshop.description || '',
     workshop_location: props.workshop.workshop_location || '',
@@ -58,8 +59,23 @@ const liveForm = useForm({});
 
 const liveSessionActiveQuizId = () => props.liveSession.active_quiz_id || props.liveSession.activeQuiz?.id;
 
+const workshopStatus = () => props.workshop.status || 'closed';
+
+const isWorkshopSwitchOn = () => ['open', 'ongoing'].includes(workshopStatus());
+
 const isActiveQuiz = (quiz) => Number(liveSessionActiveQuizId()) === Number(quiz.id)
     && props.liveSession.status === 'quiz_active';
+
+const workshopStatusClass = () => ({
+    closed: 'bg-zinc-100 text-zinc-700',
+    open: 'bg-teal-100 text-teal-800',
+    ongoing: 'bg-amber-100 text-amber-800',
+    finished: 'bg-indigo-100 text-indigo-800',
+}[workshopStatus()] || 'bg-zinc-100 text-zinc-700');
+
+const feedbackStatusClass = () => props.liveSession.is_feedback_open
+    ? 'bg-teal-100 text-teal-800'
+    : 'bg-zinc-100 text-zinc-700';
 
 const submit = () => {
     if (form.processing) {
@@ -67,6 +83,25 @@ const submit = () => {
     }
 
     form.patch(route('admin.workshops.update', props.workshop.id));
+};
+
+const toggleWorkshop = () => {
+    const routeName = isWorkshopSwitchOn()
+        ? 'admin.workshops.live.close-workshop'
+        : 'admin.workshops.live.open-workshop';
+
+    liveForm.post(route(routeName, props.workshop.id), {
+        preserveScroll: true,
+    });
+};
+
+const toggleFeedback = () => {
+    if (props.liveSession.is_feedback_open) {
+        closeFeedback();
+        return;
+    }
+
+    openFeedback();
 };
 
 const startQuiz = (quiz) => {
@@ -104,33 +139,35 @@ const closeFeedback = () => {
         </div>
 
         <div class="rounded-lg border border-zinc-200 bg-white p-5">
-            <div class="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
-                <div>
+            <div class="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
+                <div class="space-y-4">
                     <h2 class="text-sm font-semibold text-zinc-950">Live workshop controls</h2>
-                    <p class="mt-1 text-sm text-zinc-500">
-                        Tablet entry page:
-                        <Link href="/workshop" class="font-medium text-teal-700 underline">/workshop</Link>
-                    </p>
+                    <div class="flex flex-wrap items-center gap-3">
+                        <button type="button" class="inline-flex items-center gap-3 rounded-md border border-zinc-200 bg-white px-3 py-2 text-sm font-medium text-zinc-800 shadow-sm disabled:opacity-40" :disabled="liveForm.processing" role="switch" :aria-checked="isWorkshopSwitchOn()" @click="toggleWorkshop">
+                            <span class="relative inline-flex h-6 w-11 shrink-0 rounded-full transition" :class="isWorkshopSwitchOn() ? 'bg-teal-700' : 'bg-zinc-300'">
+                                <span class="absolute left-0.5 top-0.5 h-5 w-5 rounded-full bg-white shadow transition" :class="isWorkshopSwitchOn() ? 'translate-x-5' : 'translate-x-0'"></span>
+                            </span>
+                            Workshop
+                        </button>
+
+                        <button type="button" class="inline-flex items-center gap-3 rounded-md border border-zinc-200 bg-white px-3 py-2 text-sm font-medium text-zinc-800 shadow-sm disabled:opacity-40" :disabled="liveForm.processing" role="switch" :aria-checked="liveSession.is_feedback_open" @click="toggleFeedback">
+                            <span class="relative inline-flex h-6 w-11 shrink-0 rounded-full transition" :class="liveSession.is_feedback_open ? 'bg-teal-700' : 'bg-zinc-300'">
+                                <span class="absolute left-0.5 top-0.5 h-5 w-5 rounded-full bg-white shadow transition" :class="liveSession.is_feedback_open ? 'translate-x-5' : 'translate-x-0'"></span>
+                            </span>
+                            Feedback
+                        </button>
+
+                        <Link href="/workshop" class="inline-flex items-center rounded-md bg-zinc-900 px-3 py-2 text-sm font-medium text-white hover:bg-zinc-800">
+                            User workshop
+                        </Link>
+                    </div>
                 </div>
                 <div class="flex flex-wrap gap-2 text-xs font-medium">
-                    <span class="rounded-full bg-zinc-100 px-3 py-1 text-zinc-700">Status: {{ liveSession.status || 'waiting' }}</span>
-                    <span class="rounded-full px-3 py-1" :class="liveSession.is_feedback_open ? 'bg-teal-100 text-teal-800' : 'bg-zinc-100 text-zinc-700'">
+                    <span class="rounded-full px-3 py-1" :class="workshopStatusClass()">Status: {{ workshopStatus() }}</span>
+                    <span class="rounded-full px-3 py-1" :class="feedbackStatusClass()">
                         Feedback: {{ liveSession.is_feedback_open ? 'open' : 'closed' }}
                     </span>
                 </div>
-            </div>
-
-            <div class="mt-4 flex flex-col gap-3 rounded-md border border-zinc-200 bg-zinc-50 p-3 sm:flex-row sm:items-center sm:justify-between">
-                <div>
-                    <p class="text-sm font-medium text-zinc-950">Feedback form</p>
-                    <p class="mt-1 text-xs text-zinc-500">Open feedback after participants complete the active quiz.</p>
-                </div>
-                <button v-if="!liveSession.is_feedback_open" type="button" class="w-fit rounded-md border border-teal-700 bg-white px-3 py-2 text-sm font-medium text-teal-800 disabled:opacity-40" :disabled="liveForm.processing" @click="openFeedback">
-                    Open feedback
-                </button>
-                <button v-else type="button" class="w-fit rounded-md border border-zinc-300 bg-white px-3 py-2 text-sm font-medium text-zinc-700 disabled:opacity-40" :disabled="liveForm.processing" @click="closeFeedback">
-                    Close feedback
-                </button>
             </div>
 
             <div class="mt-4 overflow-hidden rounded-lg border border-zinc-200">

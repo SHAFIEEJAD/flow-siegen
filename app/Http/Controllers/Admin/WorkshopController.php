@@ -78,6 +78,7 @@ class WorkshopController extends Controller
                     'organization_id',
                     'group_type_id',
                     'related_workshop_id',
+                    'status',
                     'title',
                     'description',
                     'workshop_location',

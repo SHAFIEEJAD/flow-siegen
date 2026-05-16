@@ -39,6 +39,8 @@ Route::middleware(['auth:web', 'role:'.User::TYPE_SUPER_ADMIN.','.User::TYPE_FAC
     Route::prefix('admin')->name('admin.')->group(function () {
         Route::get('dashboard', DashboardController::class)->name('dashboard');
         Route::resource('workshops', WorkshopController::class)->except('show');
+        Route::post('workshops/{workshop}/live/open-workshop', [WorkshopLiveSessionController::class, 'openWorkshop'])->name('workshops.live.open-workshop');
+        Route::post('workshops/{workshop}/live/close-workshop', [WorkshopLiveSessionController::class, 'closeWorkshop'])->name('workshops.live.close-workshop');
         Route::post('workshops/{workshop}/live/start-quiz/{quiz}', [WorkshopLiveSessionController::class, 'startQuiz'])->name('workshops.live.start-quiz');
         Route::post('workshops/{workshop}/live/end-quiz', [WorkshopLiveSessionController::class, 'endQuiz'])->name('workshops.live.end-quiz');
         Route::post('workshops/{workshop}/live/open-feedback', [WorkshopLiveSessionController::class, 'openFeedback'])->name('workshops.live.open-feedback');

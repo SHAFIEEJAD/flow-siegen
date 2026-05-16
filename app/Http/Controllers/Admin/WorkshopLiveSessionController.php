@@ -11,9 +11,39 @@ use Illuminate\Http\Request;
 
 class WorkshopLiveSessionController extends Controller
 {
+    public function openWorkshop(Request $request, Workshop $workshop): RedirectResponse
+    {
+        $workshop->update([
+            'status' => $workshop->hasSubmittedResults()
+                ? Workshop::STATUS_ONGOING
+                : Workshop::STATUS_OPEN,
+        ]);
+
+        return redirect()->route('admin.workshops.edit', $workshop);
+    }
+
+    public function closeWorkshop(Request $request, Workshop $workshop): RedirectResponse
+    {
+        $workshop->update([
+            'status' => $workshop->hasSubmittedResults()
+                ? Workshop::STATUS_FINISHED
+                : Workshop::STATUS_CLOSED,
+        ]);
+
+        return redirect()->route('admin.workshops.edit', $workshop);
+    }
+
     public function startQuiz(Request $request, Workshop $workshop, Quiz $quiz): RedirectResponse
     {
         abort_unless($workshop->quizzes()->whereKey($quiz->id)->exists(), 404);
+
+        if (in_array($workshop->status, [Workshop::STATUS_CLOSED, Workshop::STATUS_FINISHED], true)) {
+            $workshop->update([
+                'status' => $workshop->hasSubmittedResults()
+                    ? Workshop::STATUS_ONGOING
+                    : Workshop::STATUS_OPEN,
+            ]);
+        }
 
         $workshop->liveSession()->updateOrCreate([
             'workshop_id' => $workshop->id,
@@ -43,6 +73,14 @@ class WorkshopLiveSessionController extends Controller
 
     public function openFeedback(Request $request, Workshop $workshop): RedirectResponse
     {
+        if (in_array($workshop->status, [Workshop::STATUS_CLOSED, Workshop::STATUS_FINISHED], true)) {
+            $workshop->update([
+                'status' => $workshop->hasSubmittedResults()
+                    ? Workshop::STATUS_ONGOING
+                    : Workshop::STATUS_OPEN,
+            ]);
+        }
+
         $workshop->liveSession()->updateOrCreate([
             'workshop_id' => $workshop->id,
         ], [
