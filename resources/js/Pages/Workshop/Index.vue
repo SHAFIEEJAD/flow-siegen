@@ -356,7 +356,13 @@ onUnmounted(() => {
                 {{ errorMessage }}
             </div>
 
-            <form v-if="!participant" class="space-y-4 rounded-lg border border-zinc-200 bg-white p-5" @submit.prevent="registerParticipant">
+            <div v-if="!state.workshop" class="rounded-lg border border-zinc-200 bg-white p-8 text-center">
+                <p class="text-sm font-medium text-teal-700">Workshop closed</p>
+                <h2 class="mt-2 text-xl font-semibold">Waiting for the facilitator</h2>
+                <p class="mt-2 text-sm text-zinc-500">This screen will update when a workshop is opened.</p>
+            </div>
+
+            <form v-else-if="!participant" class="space-y-4 rounded-lg border border-zinc-200 bg-white p-5" @submit.prevent="registerParticipant">
                 <div>
                     <h2 class="text-lg font-semibold">Participant details</h2>
                     <p class="mt-1 text-sm text-zinc-500">Enter your details before the quiz starts.</p>

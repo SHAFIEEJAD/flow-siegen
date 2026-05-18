@@ -10,10 +10,16 @@ use Illuminate\Database\Eloquent\Relations\HasOne;
 
 class Workshop extends Model
 {
+    public const STATUS_CLOSED = 'closed';
+    public const STATUS_OPEN = 'open';
+    public const STATUS_ONGOING = 'ongoing';
+    public const STATUS_FINISHED = 'finished';
+
     protected $fillable = [
         'organization_id',
         'group_type_id',
         'related_workshop_id',
+        'status',
         'title',
         'description',
         'workshop_location',
@@ -133,6 +139,12 @@ class Workshop extends Model
         return $this->hasMany(ParticipantFeedback::class);
     }
 
+    public function llmAnalyses(): HasMany
+    {
+        return $this->hasMany(LlmAnalysis::class, 'source_id')
+            ->where('source_type', 'workshop');
+    }
+
     public function quizAttempts(): HasMany
     {
         return $this->hasMany(QuizAttempt::class);
@@ -172,5 +184,16 @@ class Workshop extends Model
     public function workshopFeedbackQuestions(): HasMany
     {
         return $this->hasMany(WorkshopFeedbackQuestion::class);
+    }
+
+    public function hasSubmittedResults(): bool
+    {
+        return $this->quizAttempts()->whereNotNull('submitted_at')->exists()
+            || $this->participantFeedback()->exists();
+    }
+
+    public function clearSavedSummary(): void
+    {
+        $this->llmAnalyses()->delete();
     }
 }

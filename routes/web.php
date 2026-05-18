@@ -13,6 +13,7 @@ use App\Http\Controllers\Admin\OrganizationController;
 use App\Http\Controllers\Admin\ParticipantController;
 use App\Http\Controllers\Admin\QuestionController;
 use App\Http\Controllers\Admin\QuizController;
+use App\Http\Controllers\Admin\ReportController;
 use App\Http\Controllers\Admin\TopicController;
 use App\Http\Controllers\Admin\WorkshopLiveSessionController;
 use App\Http\Controllers\Admin\WorkshopController;
@@ -39,6 +40,10 @@ Route::middleware(['auth:web', 'role:'.User::TYPE_SUPER_ADMIN.','.User::TYPE_FAC
     Route::prefix('admin')->name('admin.')->group(function () {
         Route::get('dashboard', DashboardController::class)->name('dashboard');
         Route::resource('workshops', WorkshopController::class)->except('show');
+        Route::post('workshops/{workshop}/summary', [WorkshopController::class, 'summary'])->name('workshops.summary');
+        Route::get('workshops/{workshop}/summary-details', [WorkshopController::class, 'summaryDetails'])->name('workshops.summary-details');
+        Route::post('workshops/{workshop}/live/open-workshop', [WorkshopLiveSessionController::class, 'openWorkshop'])->name('workshops.live.open-workshop');
+        Route::post('workshops/{workshop}/live/close-workshop', [WorkshopLiveSessionController::class, 'closeWorkshop'])->name('workshops.live.close-workshop');
         Route::post('workshops/{workshop}/live/start-quiz/{quiz}', [WorkshopLiveSessionController::class, 'startQuiz'])->name('workshops.live.start-quiz');
         Route::post('workshops/{workshop}/live/end-quiz', [WorkshopLiveSessionController::class, 'endQuiz'])->name('workshops.live.end-quiz');
         Route::post('workshops/{workshop}/live/open-feedback', [WorkshopLiveSessionController::class, 'openFeedback'])->name('workshops.live.open-feedback');
@@ -57,7 +62,8 @@ Route::middleware(['auth:web', 'role:'.User::TYPE_SUPER_ADMIN.','.User::TYPE_FAC
         Route::patch('equipment/{equipment}/resolve-issue', [EquipmentController::class, 'resolveIssue'])->name('equipment.resolve-issue');
         Route::resource('equipment', EquipmentController::class)->except('show');
         Route::resource('badges', BadgeController::class)->except('show');
-        Route::get('reports', fn () => Inertia::render('Admin/Reports/Index'))->name('reports.index');
+        Route::get('reports', ReportController::class)->name('reports.index');
+        Route::post('reports/facilitators/{facilitator}/summary', [ReportController::class, 'facilitatorSummary'])->name('reports.facilitators.summary');
 
         Route::middleware('role:'.User::TYPE_SUPER_ADMIN)->group(function () {
             Route::resource('facilitators', FacilitatorController::class)->except('show');

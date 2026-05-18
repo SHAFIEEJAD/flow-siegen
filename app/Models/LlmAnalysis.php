@@ -16,6 +16,7 @@ class LlmAnalysis extends Model
         'problems_json',
         'positive_points_json',
         'recommended_action',
+        'result_json',
         'processed_at',
     ];
 
@@ -25,6 +26,7 @@ class LlmAnalysis extends Model
             'themes_json' => 'array',
             'problems_json' => 'array',
             'positive_points_json' => 'array',
+            'result_json' => 'array',
             'processed_at' => 'datetime',
         ];
     }

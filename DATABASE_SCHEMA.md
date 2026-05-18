@@ -73,6 +73,7 @@ Fields:
 - organization_id → organizations.id
 - group_type_id
 - related_workshop_id → workshops.id, nullable
+- status (closed, open, ongoing, finished)
 - title
 - description
 - workshop_location

@@ -14,12 +14,15 @@ use App\Models\User;
 use App\Models\Workshop;
 use App\Models\WorkshopBadge;
 use App\Models\WorkshopLiveSession;
+use App\Services\WorkshopSummaryNlpService;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use Inertia\Inertia;
 use Inertia\Response;
+use Throwable;
 
 class WorkshopController extends Controller
 {
@@ -34,7 +37,6 @@ class WorkshopController extends Controller
                 ->get()
                 ->map(fn (Workshop $workshop) => [
                     ...$workshop->toArray(),
-                    'actual_participants_count' => $workshop->participants_count,
                     'received_feedback_count' => $workshop->participant_feedback_count,
                     'workshop_date' => $workshop->workshop_date?->toDateString(),
                     'starting_time' => $this->timePayload($workshop->starting_time),
@@ -78,6 +80,7 @@ class WorkshopController extends Controller
                     'organization_id',
                     'group_type_id',
                     'related_workshop_id',
+                    'status',
                     'title',
                     'description',
                     'workshop_location',
@@ -85,6 +88,7 @@ class WorkshopController extends Controller
                     'longitude',
                     'is_dynamic_feedback',
                     'expected_participants_count',
+                    'actual_participants_count',
                     'indoor_or_outdoor',
                     'power_available',
                     'toilet_available',
@@ -95,7 +99,6 @@ class WorkshopController extends Controller
                 'workshop_date' => $workshop->workshop_date?->toDateString(),
                 'starting_time' => $this->timePayload($workshop->starting_time),
                 'ending_time' => $this->timePayload($workshop->ending_time),
-                'actual_participants_count' => $workshop->participants_count,
                 'received_feedback_count' => $workshop->participant_feedback_count,
                 'facilitator_assignments' => $this->facilitatorAssignments($workshop),
                 'topic_ids' => $workshop->topics->pluck('id')->all(),
@@ -133,6 +136,69 @@ class WorkshopController extends Controller
         $workshop->delete();
 
         return redirect()->route('admin.workshops.index');
+    }
+
+    public function summary(Workshop $workshop, WorkshopSummaryNlpService $summaryService): JsonResponse
+    {
+        abort_unless($workshop->status === Workshop::STATUS_FINISHED, 409, 'Workshop summary is available only after the workshop is finished.');
+
+        try {
+            return response()->json($summaryService->analyze($workshop));
+        } catch (Throwable $exception) {
+            report($exception);
+
+            return response()->json([
+                'message' => $exception->getMessage(),
+            ], 502);
+        }
+    }
+
+    public function summaryDetails(Workshop $workshop): JsonResponse
+    {
+        abort_unless($workshop->status === Workshop::STATUS_FINISHED, 409, 'Workshop details are available only after the workshop is finished.');
+
+        $workshop->load([
+            'participantFeedback.participant:id,username,email',
+            'participantFeedback.dynamicAnswers.feedbackQuestion:id,title',
+            'workshopFacilitators.facilitator:id,name,email',
+        ]);
+
+        return response()->json([
+            'feedback' => $workshop->participantFeedback
+                ->map(fn ($feedback) => [
+                    'id' => $feedback->id,
+                    'participant' => $feedback->participant?->only(['id', 'username', 'email']),
+                    'ratings' => [
+                        'overall' => $feedback->rating_overall,
+                        'clarity' => $feedback->rating_clarity,
+                        'fun' => $feedback->rating_fun,
+                        'pacing' => $feedback->rating_pacing,
+                        'difficulty' => $feedback->rating_difficulty,
+                        'facilitator' => $feedback->rating_facilitator,
+                    ],
+                    'written_feedback' => $feedback->written_feedback,
+                    'submitted_at' => $feedback->submitted_at?->toIso8601String(),
+                    'dynamic_answers' => $feedback->dynamicAnswers
+                        ->map(fn ($answer) => [
+                            'question' => $answer->feedbackQuestion?->title,
+                            'answer' => $answer->is_boolean
+                                ? ($answer->answer_boolean === null ? null : ($answer->answer_boolean ? 'Yes' : 'No'))
+                                : ($answer->is_range ? $answer->answer_numeric : $answer->answer_text),
+                        ])
+                        ->filter(fn ($answer) => filled($answer['answer']))
+                        ->values(),
+                ])
+                ->values(),
+            'reflections' => $workshop->workshopFacilitators
+                ->filter(fn ($assignment) => filled($assignment->facilitator_reflection))
+                ->map(fn ($assignment) => [
+                    'id' => $assignment->id,
+                    'facilitator' => $assignment->facilitator?->only(['id', 'name', 'email']),
+                    'role_in_workshop' => $assignment->role_in_workshop,
+                    'reflection' => $assignment->facilitator_reflection,
+                ])
+                ->values(),
+        ]);
     }
 
     /**
@@ -227,6 +293,7 @@ class WorkshopController extends Controller
             'ending_time' => ['nullable', 'date_format:H:i', 'after:starting_time'],
             'is_dynamic_feedback' => ['boolean'],
             'expected_participants_count' => ['nullable', 'integer', 'min:0'],
+            'actual_participants_count' => ['nullable', 'integer', 'min:0'],
             'indoor_or_outdoor' => ['nullable', Rule::in(collect($this->locationOptions())->pluck('value')->all())],
             'power_available' => ['boolean'],
             'toilet_available' => ['boolean'],
@@ -267,6 +334,7 @@ class WorkshopController extends Controller
                 'ending_time',
                 'is_dynamic_feedback',
                 'expected_participants_count',
+                'actual_participants_count',
                 'indoor_or_outdoor',
                 'power_available',
                 'toilet_available',
