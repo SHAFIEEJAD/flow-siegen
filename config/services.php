@@ -35,4 +35,11 @@ return [
         ],
     ],
 
+    'feedback_nlp' => [
+        'base_url' => env('FEEDBACK_NLP_BASE_URL', 'https://nlp.jaddini.me'),
+        'api_key' => env('FEEDBACK_NLP_API_KEY'),
+        'model_name' => env('FEEDBACK_NLP_MODEL_NAME', 'feedback-nlp-service'),
+        'timeout' => env('FEEDBACK_NLP_TIMEOUT', 90),
+    ],
+
 ];

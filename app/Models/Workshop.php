@@ -139,6 +139,12 @@ class Workshop extends Model
         return $this->hasMany(ParticipantFeedback::class);
     }
 
+    public function llmAnalyses(): HasMany
+    {
+        return $this->hasMany(LlmAnalysis::class, 'source_id')
+            ->where('source_type', 'workshop');
+    }
+
     public function quizAttempts(): HasMany
     {
         return $this->hasMany(QuizAttempt::class);
@@ -184,5 +190,10 @@ class Workshop extends Model
     {
         return $this->quizAttempts()->whereNotNull('submitted_at')->exists()
             || $this->participantFeedback()->exists();
+    }
+
+    public function clearSavedSummary(): void
+    {
+        $this->llmAnalyses()->delete();
     }
 }

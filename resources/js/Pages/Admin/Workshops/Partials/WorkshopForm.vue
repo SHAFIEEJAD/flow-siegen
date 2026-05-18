@@ -1,11 +1,12 @@
 <script setup>
+import AdvancedMultiSelect from '@/Components/AdvancedMultiSelect.vue';
 import Checkbox from '@/Components/Checkbox.vue';
 import InputError from '@/Components/InputError.vue';
 import InputLabel from '@/Components/InputLabel.vue';
 import PrimaryButton from '@/Components/PrimaryButton.vue';
 import TextInput from '@/Components/TextInput.vue';
 import { Link, usePage } from '@inertiajs/vue3';
-import { computed, ref } from 'vue';
+import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
 
 defineEmits(['submit']);
 
@@ -69,6 +70,7 @@ const mapCenter = ref({
     latitude: Number(props.form.latitude) || 50.8755,
     longitude: Number(props.form.longitude) || 8.0165,
 });
+const mapDrag = ref(null);
 const pinchStartDistance = ref(null);
 const tileSize = 256;
 const mapTileCount = 3;
@@ -142,15 +144,69 @@ const openMap = () => {
     isMapOpen.value = true;
 };
 
-const selectMapLocation = (event) => {
+const closeMap = () => {
+    isMapOpen.value = false;
+    mapDrag.value = null;
+    pinchStartDistance.value = null;
+};
+
+const coordinatesFromMapEvent = (event) => {
     const bounds = event.currentTarget.getBoundingClientRect();
     const x = mapOriginPixel.value.x + ((event.clientX - bounds.left) / bounds.width) * mapPixelSize;
     const y = mapOriginPixel.value.y + ((event.clientY - bounds.top) / bounds.height) * mapPixelSize;
-    const coordinates = pixelToLonLat(x, y, mapZoom.value);
+
+    return pixelToLonLat(x, y, mapZoom.value);
+};
+
+const selectMapLocation = (event) => {
+    const coordinates = coordinatesFromMapEvent(event);
 
     props.form.latitude = coordinates.latitude.toFixed(7);
     props.form.longitude = coordinates.longitude.toFixed(7);
     mapCenter.value = coordinates;
+};
+
+const startMapDrag = (event) => {
+    event.currentTarget.setPointerCapture(event.pointerId);
+    mapDrag.value = {
+        pointerId: event.pointerId,
+        startX: event.clientX,
+        startY: event.clientY,
+        centerPixel: mapCenterPixel.value,
+        moved: false,
+    };
+};
+
+const moveMapDrag = (event) => {
+    if (!mapDrag.value || mapDrag.value.pointerId !== event.pointerId) {
+        return;
+    }
+
+    const bounds = event.currentTarget.getBoundingClientRect();
+    const deltaX = event.clientX - mapDrag.value.startX;
+    const deltaY = event.clientY - mapDrag.value.startY;
+
+    if (Math.abs(deltaX) > 4 || Math.abs(deltaY) > 4) {
+        mapDrag.value.moved = true;
+    }
+
+    const x = mapDrag.value.centerPixel.x - (deltaX / bounds.width) * mapPixelSize;
+    const y = mapDrag.value.centerPixel.y - (deltaY / bounds.height) * mapPixelSize;
+    const coordinates = pixelToLonLat(x, y, mapZoom.value);
+
+    mapCenter.value = coordinates;
+};
+
+const endMapDrag = (event) => {
+    if (!mapDrag.value || mapDrag.value.pointerId !== event.pointerId) {
+        return;
+    }
+
+    if (!mapDrag.value.moved) {
+        selectMapLocation(event);
+    }
+
+    mapDrag.value = null;
 };
 
 const zoomMap = (step) => {
@@ -194,6 +250,20 @@ const endMapTouch = () => {
     pinchStartDistance.value = null;
 };
 
+const closeMapOnEscape = (event) => {
+    if (event.key === 'Escape' && isMapOpen.value) {
+        closeMap();
+    }
+};
+
+onMounted(() => {
+    window.addEventListener('keydown', closeMapOnEscape);
+});
+
+onBeforeUnmount(() => {
+    window.removeEventListener('keydown', closeMapOnEscape);
+});
+
 const facilitatorAssignment = (form, facilitatorId) => {
     let assignment = form.facilitator_assignments.find((item) => Number(item.facilitator_id) === Number(facilitatorId));
 
@@ -214,6 +284,44 @@ const facilitatorAssignment = (form, facilitatorId) => {
 };
 
 const canEditFacilitatorReflection = (facilitatorId) => isSuperAdmin.value || Number(currentUser.value?.id) === Number(facilitatorId);
+
+const selectedFacilitatorIds = computed({
+    get: () => props.form.facilitator_assignments
+        .filter((assignment) => assignment.selected)
+        .map((assignment) => assignment.facilitator_id),
+    set: (ids) => {
+        const selectedIds = new Set(ids.map((id) => Number(id)));
+
+        props.facilitators.forEach((facilitator) => {
+            facilitatorAssignment(props.form, facilitator.id).selected = selectedIds.has(Number(facilitator.id));
+        });
+    },
+});
+
+const selectedFacilitators = computed(() => {
+    const selectedIds = new Set(selectedFacilitatorIds.value.map((id) => Number(id)));
+
+    return props.facilitators.filter((facilitator) => selectedIds.has(Number(facilitator.id)));
+});
+
+const curriculumOptions = computed(() => props.curricula.map((curriculum) => ({
+    ...curriculum,
+    subtitle: curriculum.version ? `v${curriculum.version}` : '',
+})));
+
+const quizOptions = computed(() => props.quizzes.map((quiz) => ({
+    ...quiz,
+    subtitle: [
+        quiz.curriculum?.title || 'No curriculum',
+        quiz.quiz_type,
+        quiz.questions_count !== undefined ? `${quiz.questions_count} questions` : null,
+    ].filter(Boolean).join(', '),
+})));
+
+const badgeOptions = computed(() => props.badges.map((badge) => ({
+    ...badge,
+    subtitle: `${badge.points} pts`,
+})));
 
 const equipmentGroups = computed(() => Object.values(
     props.equipment.reduce((groups, item) => {
@@ -250,11 +358,12 @@ const selectedCount = (form, ids) => {
 
     return ids.filter((id) => selectedIds.has(Number(id))).length;
 };
+
 </script>
 
 <template>
     <form class="space-y-4" @submit.prevent="$emit('submit')">
-        <details open class="group overflow-hidden rounded-lg border border-zinc-200 bg-white">
+        <details open class="group rounded-lg border border-zinc-200 bg-white">
             <summary class="flex cursor-pointer list-none items-center justify-between gap-4 px-5 py-4">
                 <h2 class="text-base font-semibold text-zinc-950">Core details</h2>
                 <span class="text-sm font-medium text-zinc-500 group-open:hidden">Expand</span>
@@ -300,7 +409,7 @@ const selectedCount = (form, ids) => {
             </div>
         </details>
 
-        <details open class="group overflow-hidden rounded-lg border border-zinc-200 bg-white">
+        <details open class="group rounded-lg border border-zinc-200 bg-white">
             <summary class="flex cursor-pointer list-none items-center justify-between gap-4 px-5 py-4">
                 <h2 class="text-base font-semibold text-zinc-950">Schedule and logistics</h2>
                 <span class="text-sm font-medium text-zinc-500 group-open:hidden">Expand</span>
@@ -387,19 +496,19 @@ const selectedCount = (form, ids) => {
                 </div>
                 <div>
                     <InputLabel for="bus_parking_condition" value="Bus parking condition" />
-                    <textarea id="bus_parking_condition" v-model="form.bus_parking_condition" rows="2" class="mt-1 block w-full rounded-md border-zinc-300 shadow-sm focus:border-indigo-500 focus:ring-indigo-500"></textarea>
+                    <TextInput id="bus_parking_condition" v-model="form.bus_parking_condition" class="mt-1 block w-full" />
                     <InputError class="mt-2" :message="form.errors.bus_parking_condition" />
                 </div>
             </div>
             </div>
         </details>
 
-        <div v-if="isMapOpen" class="fixed inset-0 z-50 flex items-center justify-center bg-zinc-950/50 px-4 py-6">
+        <div v-if="isMapOpen" class="fixed inset-0 z-50 flex items-center justify-center bg-zinc-950/50 px-4 py-6" @click.self="closeMap">
             <div class="w-full max-w-3xl overflow-hidden rounded-lg bg-white shadow-xl">
                 <div class="flex flex-col gap-3 border-b border-zinc-200 px-5 py-4 sm:flex-row sm:items-center sm:justify-between">
                     <div>
                         <h2 class="text-base font-semibold text-zinc-950">Select workshop location</h2>
-                        <p class="mt-1 text-sm text-zinc-500">Click the map to update latitude and longitude.</p>
+                        <p class="mt-1 text-sm text-zinc-500">Drag to move the map, then tap a location to update latitude and longitude.</p>
                     </div>
                     <div class="flex items-center gap-2">
                         <button type="button" class="rounded-md border border-zinc-300 px-3 py-2 text-sm font-medium text-zinc-700" @click="zoomMap(-1)">
@@ -409,13 +518,20 @@ const selectedCount = (form, ids) => {
                         <button type="button" class="rounded-md border border-zinc-300 px-3 py-2 text-sm font-medium text-zinc-700" @click="zoomMap(1)">
                             +
                         </button>
+                        <button type="button" class="rounded-md border border-zinc-300 px-3 py-2 text-sm font-medium text-zinc-700 hover:border-zinc-500" aria-label="Close map" @click="closeMap">
+                            x
+                        </button>
                     </div>
                 </div>
 
-                <button
-                    type="button"
-                    class="relative block aspect-[4/3] w-full cursor-crosshair touch-none overflow-hidden bg-zinc-100 text-left"
-                    @click="selectMapLocation"
+                <div
+                    role="button"
+                    tabindex="0"
+                    class="relative block aspect-[4/3] w-full cursor-grab touch-none overflow-hidden bg-zinc-100 text-left active:cursor-grabbing"
+                    @pointerdown="startMapDrag"
+                    @pointermove="moveMapDrag"
+                    @pointerup="endMapDrag"
+                    @pointercancel="mapDrag = null"
                     @touchstart.passive="startMapTouch"
                     @touchmove.prevent="moveMapTouch"
                     @touchend="endMapTouch"
@@ -431,20 +547,20 @@ const selectedCount = (form, ids) => {
                         :style="{ left: `${(tile.left / mapPixelSize) * 100}%`, top: `${(tile.top / mapPixelSize) * 100}%` }"
                     />
                     <span v-if="mapMarkerStyle" class="absolute h-5 w-5 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-white bg-teal-700 shadow" :style="mapMarkerStyle"></span>
-                </button>
+                </div>
 
                 <div class="flex flex-col gap-3 border-t border-zinc-200 px-5 py-4 sm:flex-row sm:items-center sm:justify-between">
                     <p class="text-sm text-zinc-600">
                         {{ form.latitude || 'No latitude' }}, {{ form.longitude || 'No longitude' }}
                     </p>
-                    <button type="button" class="rounded-md bg-zinc-900 px-4 py-2 text-sm font-medium text-white" @click="isMapOpen = false">
+                    <button type="button" class="rounded-md bg-zinc-900 px-4 py-2 text-sm font-medium text-white" @click="closeMap">
                         Done
                     </button>
                 </div>
             </div>
         </div>
 
-        <details open class="group overflow-hidden rounded-lg border border-zinc-200 bg-white">
+        <details open class="group rounded-lg border border-zinc-200 bg-white">
             <summary class="flex cursor-pointer list-none items-center justify-between gap-4 px-5 py-4">
                 <h2 class="text-base font-semibold text-zinc-950">Participants and feedback</h2>
                 <span class="text-sm font-medium text-zinc-500 group-open:hidden">Expand</span>
@@ -461,8 +577,7 @@ const selectedCount = (form, ids) => {
                 </div>
                 <div>
                     <InputLabel for="actual_participants_count" value="Actual participants" />
-                    <TextInput id="actual_participants_count" v-model="form.actual_participants_count" type="number" min="0" readonly class="mt-1 block w-full bg-zinc-50 text-zinc-500" />
-                    <p class="mt-1 text-xs text-zinc-500">Calculated from registered workshop participants.</p>
+                    <TextInput id="actual_participants_count" v-model="form.actual_participants_count" type="number" min="0" class="mt-1 block w-full" />
                     <InputError class="mt-2" :message="form.errors.actual_participants_count" />
                 </div>
                 <div>
@@ -480,20 +595,22 @@ const selectedCount = (form, ids) => {
                 </label>
 
                 <div v-if="form.is_dynamic_feedback" class="rounded-md border border-zinc-200 p-3">
-                    <InputLabel value="Feedback questions" />
-                    <div class="mt-2 grid gap-2 md:grid-cols-2">
-                        <label v-for="question in feedbackQuestions" :key="question.id" class="flex items-start rounded-md border border-zinc-100 px-3 py-2">
-                            <Checkbox :value="question.id" v-model:checked="form.feedback_question_ids" class="mt-0.5" />
-                            <span class="ms-2 text-sm text-zinc-700">{{ question.title }} <span class="text-zinc-500">({{ question.question_type }})</span></span>
-                        </label>
-                    </div>
+                    <InputLabel for="feedback_question_ids" value="Feedback questions" />
+                    <AdvancedMultiSelect
+                        id="feedback_question_ids"
+                        v-model="form.feedback_question_ids"
+                        :options="feedbackQuestions"
+                        placeholder="Select feedback questions"
+                        search-placeholder="Search feedback questions"
+                        class="mt-2"
+                    />
                     <InputError class="mt-2" :message="form.errors.feedback_question_ids" />
                 </div>
             </div>
             </div>
         </details>
 
-        <details open class="group overflow-hidden rounded-lg border border-zinc-200 bg-white">
+        <details open class="group rounded-lg border border-zinc-200 bg-white">
             <summary class="flex cursor-pointer list-none items-center justify-between gap-4 px-5 py-4">
                 <h2 class="text-base font-semibold text-zinc-950">Facilitators</h2>
                 <span class="text-sm font-medium text-zinc-500 group-open:hidden">Expand</span>
@@ -502,21 +619,30 @@ const selectedCount = (form, ids) => {
 
             <div class="space-y-4 border-t border-zinc-100 p-5">
 
-            <div class="space-y-2">
-                <div v-for="facilitator in facilitators" :key="facilitator.id" class="space-y-3 rounded-md border border-zinc-200 px-3 py-3">
+            <div>
+                <InputLabel value="Assigned facilitators" />
+                <AdvancedMultiSelect
+                    v-model="selectedFacilitatorIds"
+                    :options="facilitators"
+                    label-key="name"
+                    placeholder="Select facilitators"
+                    search-placeholder="Search facilitators"
+                    class="mt-2"
+                />
+                <InputError class="mt-2" :message="form.errors.facilitator_assignments" />
+            </div>
+
+            <div v-if="selectedFacilitators.length" class="space-y-2">
+                <div v-for="facilitator in selectedFacilitators" :key="facilitator.id" class="space-y-3 rounded-md border border-zinc-200 px-3 py-3">
                     <div class="grid gap-3 sm:grid-cols-[minmax(0,1fr)_minmax(12rem,18rem)] sm:items-center">
-                        <label class="flex min-w-0 items-center">
-                            <Checkbox v-model:checked="facilitatorAssignment(form, facilitator.id).selected" />
-                            <span class="ms-2 truncate text-sm font-medium text-zinc-800">{{ facilitator.name }}</span>
-                        </label>
+                        <p class="truncate text-sm font-medium text-zinc-800">{{ facilitator.name }}</p>
                         <TextInput
                             v-model="facilitatorAssignment(form, facilitator.id).role_in_workshop"
                             class="block w-full"
                             placeholder="Role in workshop"
-                            :disabled="!facilitatorAssignment(form, facilitator.id).selected"
                         />
                     </div>
-                    <div :class="{ 'opacity-60': !facilitatorAssignment(form, facilitator.id).selected || !canEditFacilitatorReflection(facilitator.id) }">
+                    <div :class="{ 'opacity-60': !canEditFacilitatorReflection(facilitator.id) }">
                         <InputLabel :for="`facilitator_reflection_${facilitator.id}`" value="Facilitator reflection" />
                         <textarea
                             :id="`facilitator_reflection_${facilitator.id}`"
@@ -524,16 +650,18 @@ const selectedCount = (form, ids) => {
                             rows="4"
                             class="mt-1 block w-full rounded-md border-zinc-300 text-sm shadow-sm focus:border-indigo-500 focus:ring-indigo-500"
                             placeholder="Add observations about atmosphere, learning progress, blockers, and follow-up ideas."
-                            :disabled="!facilitatorAssignment(form, facilitator.id).selected || !canEditFacilitatorReflection(facilitator.id)"
+                            :disabled="!canEditFacilitatorReflection(facilitator.id)"
                         ></textarea>
                     </div>
                 </div>
             </div>
-            <InputError class="mt-2" :message="form.errors.facilitator_assignments" />
+            <p v-else class="rounded-md border border-dashed border-zinc-300 px-3 py-4 text-sm text-zinc-500">
+                Select facilitators to add roles and reflections.
+            </p>
             </div>
         </details>
 
-        <details open class="group overflow-hidden rounded-lg border border-zinc-200 bg-white">
+        <details open class="group rounded-lg border border-zinc-200 bg-white">
             <summary class="flex cursor-pointer list-none items-center justify-between gap-4 px-5 py-4">
                 <h2 class="text-base font-semibold text-zinc-950">Topics and curricula</h2>
                 <span class="text-sm font-medium text-zinc-500 group-open:hidden">Expand</span>
@@ -544,47 +672,45 @@ const selectedCount = (form, ids) => {
 
             <div>
                 <InputLabel value="Topics" />
-                <div class="mt-2 grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
-                    <label v-for="topic in topics" :key="topic.id" class="flex items-center rounded-md border border-zinc-200 px-3 py-2">
-                        <Checkbox :value="topic.id" v-model:checked="form.topic_ids" />
-                        <span class="ms-2 text-sm text-zinc-700">{{ topic.title }}</span>
-                    </label>
-                </div>
+                <AdvancedMultiSelect
+                    v-model="form.topic_ids"
+                    :options="topics"
+                    placeholder="Select topics"
+                    search-placeholder="Search topics"
+                    class="mt-2"
+                />
                 <InputError class="mt-2" :message="form.errors.topic_ids" />
             </div>
 
             <div>
                 <InputLabel value="Curricula" />
-                <div class="mt-2 grid gap-2 lg:grid-cols-2">
-                    <label v-for="curriculum in curricula" :key="curriculum.id" class="flex items-center rounded-md border border-zinc-200 px-3 py-2">
-                        <Checkbox :value="curriculum.id" v-model:checked="form.curriculum_ids" />
-                        <span class="ms-2 text-sm text-zinc-700">
-                            {{ curriculum.title }} <span class="text-zinc-500">v{{ curriculum.version }}</span>
-                        </span>
-                    </label>
-                </div>
+                <AdvancedMultiSelect
+                    v-model="form.curriculum_ids"
+                    :options="curriculumOptions"
+                    subtitle-key="subtitle"
+                    placeholder="Select curricula"
+                    search-placeholder="Search curricula"
+                    class="mt-2"
+                />
                 <InputError class="mt-2" :message="form.errors.curriculum_ids" />
             </div>
 
             <div>
                 <InputLabel value="Workshop quizzes" />
-                <div class="mt-2 grid gap-2 lg:grid-cols-2">
-                    <label v-for="quiz in quizzes" :key="quiz.id" class="flex items-start rounded-md border border-zinc-200 px-3 py-2">
-                        <Checkbox :value="quiz.id" v-model:checked="form.quiz_ids" class="mt-0.5" />
-                        <span class="ms-2 text-sm text-zinc-700">
-                            <span class="block font-medium text-zinc-900">{{ quiz.title }}</span>
-                            <span class="text-zinc-500">
-                                {{ quiz.curriculum?.title || 'No curriculum' }}{{ quiz.quiz_type ? `, ${quiz.quiz_type}` : '' }}{{ quiz.questions_count !== undefined ? `, ${quiz.questions_count} questions` : '' }}
-                            </span>
-                        </span>
-                    </label>
-                </div>
+                <AdvancedMultiSelect
+                    v-model="form.quiz_ids"
+                    :options="quizOptions"
+                    subtitle-key="subtitle"
+                    placeholder="Select workshop quizzes"
+                    search-placeholder="Search workshop quizzes"
+                    class="mt-2"
+                />
                 <InputError class="mt-2" :message="form.errors.quiz_ids" />
             </div>
             </div>
         </details>
 
-        <details open class="group overflow-hidden rounded-lg border border-zinc-200 bg-white">
+        <details open class="group rounded-lg border border-zinc-200 bg-white">
             <summary class="flex cursor-pointer list-none items-center justify-between gap-4 px-5 py-4">
                 <h2 class="text-base font-semibold text-zinc-950">Equipment and badges</h2>
                 <span class="text-sm font-medium text-zinc-500 group-open:hidden">Expand</span>
@@ -634,12 +760,14 @@ const selectedCount = (form, ids) => {
 
             <div>
                 <InputLabel value="Badges" />
-                <div class="mt-2 grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
-                    <label v-for="badge in badges" :key="badge.id" class="flex items-center rounded-md border border-zinc-200 px-3 py-2">
-                        <Checkbox :value="badge.id" v-model:checked="form.badge_ids" />
-                        <span class="ms-2 text-sm text-zinc-700">{{ badge.title }} ({{ badge.points }} pts)</span>
-                    </label>
-                </div>
+                <AdvancedMultiSelect
+                    v-model="form.badge_ids"
+                    :options="badgeOptions"
+                    subtitle-key="subtitle"
+                    placeholder="Select badges"
+                    search-placeholder="Search badges"
+                    class="mt-2"
+                />
                 <InputError class="mt-2" :message="form.errors.badge_ids" />
             </div>
             </div>

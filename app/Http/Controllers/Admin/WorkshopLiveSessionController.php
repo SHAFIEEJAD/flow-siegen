@@ -13,11 +13,17 @@ class WorkshopLiveSessionController extends Controller
 {
     public function openWorkshop(Request $request, Workshop $workshop): RedirectResponse
     {
+        $wasFinished = $workshop->status === Workshop::STATUS_FINISHED;
+
         $workshop->update([
             'status' => $workshop->hasSubmittedResults()
                 ? Workshop::STATUS_ONGOING
                 : Workshop::STATUS_OPEN,
         ]);
+
+        if ($wasFinished) {
+            $workshop->clearSavedSummary();
+        }
 
         return redirect()->route('admin.workshops.edit', $workshop);
     }
@@ -38,11 +44,17 @@ class WorkshopLiveSessionController extends Controller
         abort_unless($workshop->quizzes()->whereKey($quiz->id)->exists(), 404);
 
         if (in_array($workshop->status, [Workshop::STATUS_CLOSED, Workshop::STATUS_FINISHED], true)) {
+            $wasFinished = $workshop->status === Workshop::STATUS_FINISHED;
+
             $workshop->update([
                 'status' => $workshop->hasSubmittedResults()
                     ? Workshop::STATUS_ONGOING
                     : Workshop::STATUS_OPEN,
             ]);
+
+            if ($wasFinished) {
+                $workshop->clearSavedSummary();
+            }
         }
 
         $workshop->liveSession()->updateOrCreate([
@@ -74,11 +86,17 @@ class WorkshopLiveSessionController extends Controller
     public function openFeedback(Request $request, Workshop $workshop): RedirectResponse
     {
         if (in_array($workshop->status, [Workshop::STATUS_CLOSED, Workshop::STATUS_FINISHED], true)) {
+            $wasFinished = $workshop->status === Workshop::STATUS_FINISHED;
+
             $workshop->update([
                 'status' => $workshop->hasSubmittedResults()
                     ? Workshop::STATUS_ONGOING
                     : Workshop::STATUS_OPEN,
             ]);
+
+            if ($wasFinished) {
+                $workshop->clearSavedSummary();
+            }
         }
 
         $workshop->liveSession()->updateOrCreate([

@@ -59,8 +59,6 @@ class WorkshopTabletController extends Controller
             $participant->workshops()->syncWithoutDetaching([
                 $workshop->id => ['attendance_status' => 'registered'],
             ]);
-
-            $this->refreshActualParticipantCount($workshop);
         }
 
         $request->session()->put('workshop_participant_id', $participant->id);
@@ -389,10 +387,4 @@ class WorkshopTabletController extends Controller
         return $participantId ? Participant::find($participantId) : null;
     }
 
-    private function refreshActualParticipantCount(Workshop $workshop): void
-    {
-        $workshop->update([
-            'actual_participants_count' => $workshop->participants()->count(),
-        ]);
-    }
 }
