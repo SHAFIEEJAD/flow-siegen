@@ -40,7 +40,7 @@ class WorkshopSummaryNlpService
 
         $feedbackTexts = $this->feedbackTexts($workshop);
         $context = [
-            'summary_request' => 'Return compact valid JSON only. Create an overall workshop evaluation including sentiment, positives, negatives, helpful aspects, problems, and recommendations.',
+            'source_type' => 'workshop',
             'workshop' => $workshop->title,
             'organization' => $workshop->organization?->name,
             'date' => $workshop->workshop_date?->toDateString(),
@@ -59,13 +59,11 @@ class WorkshopSummaryNlpService
             ? $this->compressedFeedbackTexts($feedbackTexts)
             : $feedbackTexts;
 
-        $result = $this->postAnalysis($baseUrl, $apiKey, $feedbackPayload, [
+        $result = $this->postAnalysis($baseUrl, $apiKey, 'api/v1/workshops/analyze', $feedbackPayload, [
             ...$context,
-            'summary_request' => count($feedbackTexts) > self::MAX_ITEMS_PER_REQUEST
-                ? 'Return compact valid JSON only. Create an overall workshop evaluation from these grouped excerpts. Keep all fields concise.'
-                : $context['summary_request'],
             'source_items_count' => count($feedbackTexts),
             'grouped_items_count' => count($feedbackPayload),
+            'compressed' => count($feedbackTexts) > self::MAX_ITEMS_PER_REQUEST,
         ]);
         $analysis = $this->storeAnalysis('workshop', $workshop->id, $result);
 
@@ -129,7 +127,6 @@ class WorkshopSummaryNlpService
             : $summaryTexts;
 
         $context = [
-            'summary_request' => 'Return compact valid JSON only. Create an overall facilitator evaluation from saved workshop summaries, including sentiment, strengths, weaknesses, recurring themes, problems, helpful aspects, and recommendations.',
             'source_type' => 'facilitator',
             'facilitator' => $facilitator->name,
             'facilitator_email' => $facilitator->email,
@@ -138,7 +135,7 @@ class WorkshopSummaryNlpService
             'grouped_items_count' => count($summaryPayload),
         ];
 
-        $result = $this->postAnalysis($baseUrl, $apiKey, $summaryPayload, $context);
+        $result = $this->postAnalysis($baseUrl, $apiKey, 'api/v1/facilitators/analyze', $summaryPayload, $context);
         $analysis = $this->storeAnalysis('facilitator', $facilitator->id, $result);
 
         return [
@@ -230,13 +227,13 @@ class WorkshopSummaryNlpService
      * @param  array<string, mixed>  $context
      * @return array<string, mixed>
      */
-    private function postAnalysis(string $baseUrl, string $apiKey, array $feedback, array $context): array
+    private function postAnalysis(string $baseUrl, string $apiKey, string $endpoint, array $feedback, array $context): array
     {
         /** @var Response $response */
         $response = Http::acceptJson()
             ->timeout((int) config('services.feedback_nlp.timeout', 20))
             ->withHeaders(['X-API-Key' => $apiKey])
-            ->post("{$baseUrl}/analyze-feedback", [
+            ->post("{$baseUrl}/".ltrim($endpoint, '/'), [
                 'language' => 'en',
                 'feedback' => $feedback,
                 'context' => $context,
