@@ -7,6 +7,7 @@ use App\Models\Badge;
 use App\Models\Curriculum;
 use App\Models\Equipment;
 use App\Models\FeedbackQuestion;
+use App\Models\LlmAnalysis;
 use App\Models\Organization;
 use App\Models\Quiz;
 use App\Models\Topic;
@@ -357,25 +358,29 @@ class WorkshopController extends Controller
      */
     private function syncRelations(Workshop $workshop, array $validated, ?User $user): void
     {
+        $previousFacilitatorIds = $workshop->facilitators()
+            ->pluck('users.id');
         $existingReflections = $workshop->facilitators()
             ->get()
             ->mapWithKeys(fn (User $facilitator) => [
                 $facilitator->id => $facilitator->pivot?->facilitator_reflection,
             ]);
 
+        $facilitatorSyncPayload = collect($validated['facilitator_assignments'])
+            ->filter(fn (array $assignment) => (bool) ($assignment['selected'] ?? false))
+            ->mapWithKeys(fn (array $assignment) => [
+                $assignment['facilitator_id'] => [
+                    'role_in_workshop' => $assignment['role_in_workshop'] ?? null,
+                    'facilitator_reflection' => $this->canEditFacilitatorReflection($user, (int) $assignment['facilitator_id'])
+                        ? ($assignment['facilitator_reflection'] ?? null)
+                        : $existingReflections->get((int) $assignment['facilitator_id']),
+                ],
+            ]);
+
         $workshop->facilitators()->sync(
-            collect($validated['facilitator_assignments'])
-                ->filter(fn (array $assignment) => (bool) ($assignment['selected'] ?? false))
-                ->mapWithKeys(fn (array $assignment) => [
-                    $assignment['facilitator_id'] => [
-                        'role_in_workshop' => $assignment['role_in_workshop'] ?? null,
-                        'facilitator_reflection' => $this->canEditFacilitatorReflection($user, (int) $assignment['facilitator_id'])
-                            ? ($assignment['facilitator_reflection'] ?? null)
-                            : $existingReflections->get((int) $assignment['facilitator_id']),
-                    ],
-                ])
-                ->all()
+            $facilitatorSyncPayload->all()
         );
+        $this->clearFacilitatorSummariesWhenAssignmentsChange($previousFacilitatorIds, $facilitatorSyncPayload->keys());
 
         $workshop->topics()->sync($validated['topic_ids']);
         $workshop->curricula()->sync($validated['curriculum_ids']);
@@ -383,6 +388,30 @@ class WorkshopController extends Controller
         $workshop->equipment()->sync($validated['equipment_ids']);
         $workshop->feedbackQuestions()->sync($validated['feedback_question_ids']);
         $this->syncBadges($workshop, $validated['badge_ids']);
+    }
+
+    private function clearFacilitatorSummariesWhenAssignmentsChange($previousFacilitatorIds, $currentFacilitatorIds): void
+    {
+        $previous = collect($previousFacilitatorIds)->map(fn ($id) => (int) $id)->sort()->values();
+        $current = collect($currentFacilitatorIds)->map(fn ($id) => (int) $id)->sort()->values();
+
+        if ($previous->all() === $current->all()) {
+            return;
+        }
+
+        $affectedFacilitatorIds = $previous
+            ->merge($current)
+            ->unique()
+            ->values();
+
+        if ($affectedFacilitatorIds->isEmpty()) {
+            return;
+        }
+
+        LlmAnalysis::query()
+            ->where('source_type', 'facilitator')
+            ->whereIn('source_id', $affectedFacilitatorIds)
+            ->delete();
     }
 
     private function canEditFacilitatorReflection(?User $user, int $facilitatorId): bool

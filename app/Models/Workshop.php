@@ -195,5 +195,21 @@ class Workshop extends Model
     public function clearSavedSummary(): void
     {
         $this->llmAnalyses()->delete();
+        $this->clearFacilitatorSummaries();
+    }
+
+    public function clearFacilitatorSummaries(): void
+    {
+        $facilitatorIds = $this->facilitators()
+            ->pluck('users.id');
+
+        if ($facilitatorIds->isEmpty()) {
+            return;
+        }
+
+        LlmAnalysis::query()
+            ->where('source_type', 'facilitator')
+            ->whereIn('source_id', $facilitatorIds)
+            ->delete();
     }
 }

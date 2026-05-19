@@ -112,6 +112,7 @@ const requestWorkshopSummary = async (workshop) => {
         }
 
         workshop.summary_saved = true;
+        selectedFacilitator.value.summary_saved = false;
         selectedSummary.value = {
             title: workshop.title,
             data,
@@ -171,6 +172,38 @@ const formatSummaryValue = (value) => {
     return value;
 };
 
+const hasSummaryValue = (value) => {
+    if (value === null || value === undefined || value === '') {
+        return false;
+    }
+
+    if (Array.isArray(value)) {
+        return value.some((item) => hasSummaryValue(item));
+    }
+
+    if (typeof value === 'object') {
+        return Object.values(value).some((item) => hasSummaryValue(item));
+    }
+
+    return true;
+};
+
+const filledSummaryValue = (value) => {
+    if (Array.isArray(value)) {
+        return value.filter((item) => hasSummaryValue(item)).map((item) => filledSummaryValue(item));
+    }
+
+    if (typeof value === 'object' && value !== null) {
+        return Object.fromEntries(
+            Object.entries(value)
+                .filter(([, item]) => hasSummaryValue(item))
+                .map(([key, item]) => [key, filledSummaryValue(item)])
+        );
+    }
+
+    return value;
+};
+
 const summaryItems = (summary) => {
     const result = summary?.data?.result || {};
 
@@ -178,7 +211,9 @@ const summaryItems = (summary) => {
         return [];
     }
 
-    return Object.entries(result).filter(([, value]) => value !== null && value !== undefined && value !== '');
+    return Object.entries(result)
+        .filter(([, value]) => hasSummaryValue(value))
+        .map(([key, value]) => [key, filledSummaryValue(value)]);
 };
 </script>
 

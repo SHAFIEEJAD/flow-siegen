@@ -66,6 +66,7 @@ class WorkshopSummaryNlpService
             'compressed' => count($feedbackTexts) > self::MAX_ITEMS_PER_REQUEST,
         ]);
         $analysis = $this->storeAnalysis('workshop', $workshop->id, $result);
+        $workshop->clearFacilitatorSummaries();
 
         return [
             'payload' => [
@@ -351,6 +352,7 @@ class WorkshopSummaryNlpService
             'positive_points_json' => $result['positive_points']
                 ?? $result['positives']
                 ?? $result['helpful_points']
+                ?? $result['strengths']
                 ?? null,
             'recommended_action' => $this->recommendedActionText($result['recommendations'] ?? null),
             'result_json' => $result,

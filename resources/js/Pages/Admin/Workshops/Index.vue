@@ -114,12 +114,46 @@ const ratingItems = (ratings) => Object.entries(ratings || {}).filter(([, value]
 
 const analysis = computed(() => summaryResult.value?.result || {});
 
+const hasAnalysisValue = (value) => {
+    if (value === null || value === undefined || value === '') {
+        return false;
+    }
+
+    if (Array.isArray(value)) {
+        return value.some((item) => hasAnalysisValue(item));
+    }
+
+    if (typeof value === 'object') {
+        return Object.values(value).some((item) => hasAnalysisValue(item));
+    }
+
+    return true;
+};
+
+const filledAnalysisValue = (value) => {
+    if (Array.isArray(value)) {
+        return value.filter((item) => hasAnalysisValue(item)).map((item) => filledAnalysisValue(item));
+    }
+
+    if (typeof value === 'object' && value !== null) {
+        return Object.fromEntries(
+            Object.entries(value)
+                .filter(([, item]) => hasAnalysisValue(item))
+                .map(([key, item]) => [key, filledAnalysisValue(item)])
+        );
+    }
+
+    return value;
+};
+
 const analysisItems = computed(() => {
     if (!analysis.value || Array.isArray(analysis.value) || typeof analysis.value !== 'object') {
         return [];
     }
 
-    return Object.entries(analysis.value).filter(([, value]) => value !== null && value !== undefined && value !== '');
+    return Object.entries(analysis.value)
+        .filter(([, value]) => hasAnalysisValue(value))
+        .map(([key, value]) => [key, filledAnalysisValue(value)]);
 });
 
 const formatAnalysisValue = (value) => {
