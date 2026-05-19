@@ -304,7 +304,7 @@ const summaryItems = (summary) => {
                             <td class="px-4 py-3 text-zinc-700">{{ formatRating(facilitator.facilitator_rating) }}</td>
                             <td class="px-4 py-3 text-zinc-700">{{ formatRating(facilitator.workshop_rating) }}</td>
                             <td class="px-4 py-3 text-right">
-                                <button type="button" class="font-medium text-teal-700 underline" @click="openReportSummary(facilitator, 'facilitator')">
+                                <button type="button" class="inline-flex items-center rounded-md border border-sky-200 bg-sky-50 px-2.5 py-1.5 text-xs font-semibold text-sky-800 shadow-sm transition hover:border-sky-300 hover:bg-sky-100" @click="openReportSummary(facilitator, 'facilitator')">
                                     Summary
                                 </button>
                             </td>
@@ -349,7 +349,7 @@ const summaryItems = (summary) => {
                             <td class="px-4 py-3 text-zinc-700">{{ topic.facilitators_count }}</td>
                             <td class="px-4 py-3 text-zinc-700">{{ formatRating(topic.workshop_rating) }}</td>
                             <td class="px-4 py-3 text-right">
-                                <button type="button" class="font-medium text-teal-700 underline" @click="openReportSummary(topic, 'topic')">
+                                <button type="button" class="inline-flex items-center rounded-md border border-sky-200 bg-sky-50 px-2.5 py-1.5 text-xs font-semibold text-sky-800 shadow-sm transition hover:border-sky-300 hover:bg-sky-100" @click="openReportSummary(topic, 'topic')">
                                     Summary
                                 </button>
                             </td>
@@ -406,7 +406,7 @@ const summaryItems = (summary) => {
                             <td class="px-4 py-3 text-zinc-700">{{ curriculum.quiz_attempts_count }}</td>
                             <td class="px-4 py-3 text-zinc-700">{{ formatPercent(curriculum.average_quiz_score) }}</td>
                             <td class="px-4 py-3 text-right">
-                                <button type="button" class="font-medium text-teal-700 underline" @click="openReportSummary(curriculum, 'curriculum')">
+                                <button type="button" class="inline-flex items-center rounded-md border border-sky-200 bg-sky-50 px-2.5 py-1.5 text-xs font-semibold text-sky-800 shadow-sm transition hover:border-sky-300 hover:bg-sky-100" @click="openReportSummary(curriculum, 'curriculum')">
                                     Summary
                                 </button>
                             </td>
@@ -437,7 +437,7 @@ const summaryItems = (summary) => {
                         >
                             {{ entitySummaryLabel(selectedReportSubject) }}
                         </button>
-                        <button type="button" class="rounded-md border border-zinc-300 px-3 py-2 text-sm font-medium text-zinc-700" aria-label="Close report summaries" @click="closeReportSummary">
+                        <button type="button" class="inline-flex items-center rounded-md border border-zinc-300 bg-white px-3 py-2 text-sm font-semibold text-zinc-700 shadow-sm transition hover:border-teal-300 hover:text-teal-800" aria-label="Close report summaries" @click="closeReportSummary">
                             x
                         </button>
                     </div>

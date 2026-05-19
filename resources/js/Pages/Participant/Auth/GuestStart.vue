@@ -74,7 +74,7 @@ const submit = () => {
             </div>
 
             <div class="flex items-center justify-between pt-2">
-                <Link :href="route('participant.login')" class="text-sm font-medium text-zinc-600 underline">
+                <Link :href="route('participant.login')" class="inline-flex items-center rounded-md border border-zinc-200 bg-white px-3 py-2 text-sm font-medium text-zinc-700 shadow-sm transition hover:border-teal-300 hover:text-teal-800">
                     I already have an account
                 </Link>
                 <PrimaryButton :class="{ 'opacity-25': form.processing }" :disabled="form.processing">

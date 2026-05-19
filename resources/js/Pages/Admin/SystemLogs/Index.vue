@@ -119,8 +119,8 @@ const hasActiveFilters = computed(() => Object.values(form).some((value) => valu
                         class="min-w-0 flex-1 rounded-md border-zinc-300 text-sm focus:border-teal-700 focus:ring-teal-700"
                         placeholder="Action, error, source id..."
                     >
-                    <button type="submit" class="rounded-md bg-zinc-900 px-3 py-2 text-sm font-medium text-white">Filter</button>
-                    <button v-if="hasActiveFilters" type="button" class="rounded-md border border-zinc-300 px-3 py-2 text-sm font-medium text-zinc-700" @click="clearFilters">
+                    <button type="submit" class="inline-flex items-center rounded-md bg-zinc-900 px-3 py-2 text-sm font-semibold text-white shadow-sm transition hover:bg-zinc-800">Filter</button>
+                    <button v-if="hasActiveFilters" type="button" class="inline-flex items-center rounded-md border border-zinc-300 bg-white px-3 py-2 text-sm font-semibold text-zinc-700 shadow-sm transition hover:border-teal-300 hover:text-teal-800" @click="clearFilters">
                         Clear
                     </button>
                 </div>
@@ -170,7 +170,7 @@ const hasActiveFilters = computed(() => Object.values(form).some((value) => valu
                                     <p class="line-clamp-2">{{ log.error_message || '—' }}</p>
                                 </td>
                                 <td class="px-4 py-3 text-right">
-                                    <button type="button" class="font-medium text-teal-700 underline" @click="toggleDetails(log)">
+                                    <button type="button" class="inline-flex items-center rounded-md border border-sky-200 bg-sky-50 px-2.5 py-1.5 text-xs font-semibold text-sky-800 shadow-sm transition hover:border-sky-300 hover:bg-sky-100" @click="toggleDetails(log)">
                                         {{ expandedLogId === log.id ? 'Hide' : 'Details' }}
                                     </button>
                                 </td>

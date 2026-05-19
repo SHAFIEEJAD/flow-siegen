@@ -23,7 +23,7 @@ defineProps({
                 <p class="text-sm font-medium text-teal-700">Super admin</p>
                 <h1 class="text-2xl font-semibold text-zinc-950">Staff user management</h1>
             </div>
-            <Link :href="route('admin.facilitators.create')" class="w-fit rounded-md bg-zinc-900 px-3 py-2 text-sm font-medium text-white">
+            <Link :href="route('admin.facilitators.create')" class="inline-flex w-fit items-center rounded-md bg-zinc-900 px-3 py-2 text-sm font-semibold text-white shadow-sm transition hover:bg-zinc-800">
                 Add staff user
             </Link>
         </div>
@@ -72,7 +72,7 @@ defineProps({
                             </span>
                         </td>
                         <td class="px-4 py-3 text-right">
-                            <Link :href="route('admin.facilitators.edit', user.id)" class="font-medium text-teal-700 underline">
+                            <Link :href="route('admin.facilitators.edit', user.id)" class="inline-flex items-center rounded-md border border-amber-200 bg-amber-50 px-2.5 py-1.5 text-xs font-semibold text-amber-800 shadow-sm transition hover:border-amber-300 hover:bg-amber-100">
                                 Edit
                             </Link>
                         </td>

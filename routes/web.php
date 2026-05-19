@@ -1,13 +1,12 @@
 <?php
 
-use App\Http\Controllers\Auth\GuestParticipantSessionController;
-use App\Http\Controllers\Auth\ParticipantAuthenticatedSessionController;
 use App\Http\Controllers\Admin\AnswerOptionController;
 use App\Http\Controllers\Admin\BadgeController;
 use App\Http\Controllers\Admin\CurriculumController;
 use App\Http\Controllers\Admin\DashboardController;
 use App\Http\Controllers\Admin\EquipmentController;
 use App\Http\Controllers\Admin\FacilitatorController;
+use App\Http\Controllers\Admin\FeedbackController;
 use App\Http\Controllers\Admin\FeedbackQuestionController;
 use App\Http\Controllers\Admin\OrganizationController;
 use App\Http\Controllers\Admin\ParticipantController;
@@ -16,8 +15,10 @@ use App\Http\Controllers\Admin\QuizController;
 use App\Http\Controllers\Admin\ReportController;
 use App\Http\Controllers\Admin\SystemLogController;
 use App\Http\Controllers\Admin\TopicController;
-use App\Http\Controllers\Admin\WorkshopLiveSessionController;
 use App\Http\Controllers\Admin\WorkshopController;
+use App\Http\Controllers\Admin\WorkshopLiveSessionController;
+use App\Http\Controllers\Auth\GuestParticipantSessionController;
+use App\Http\Controllers\Auth\ParticipantAuthenticatedSessionController;
 use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\WorkshopTabletController;
 use App\Models\User;
@@ -54,7 +55,7 @@ Route::middleware(['auth:web', 'role:'.User::TYPE_SUPER_ADMIN.','.User::TYPE_FAC
         Route::get('attendance', fn () => Inertia::render('Admin/Attendance/Index'))->name('attendance.index');
         Route::resource('topics', TopicController::class)->except('show');
         Route::resource('curricula', CurriculumController::class)->except('show');
-        Route::get('feedback', fn () => Inertia::render('Admin/Feedback/Index'))->name('feedback.index');
+        Route::get('feedback', FeedbackController::class)->name('feedback.index');
         Route::resource('feedback-questions', FeedbackQuestionController::class)->except('show');
         Route::resource('quizzes', QuizController::class);
         Route::resource('quizzes.questions', QuestionController::class)->except(['index'])->shallow();

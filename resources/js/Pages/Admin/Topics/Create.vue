@@ -48,7 +48,7 @@ const submit = () => {
             </div>
 
             <div class="flex justify-end gap-3 pt-2">
-                <Link :href="route('admin.topics.index')" class="rounded-md border border-zinc-300 px-3 py-2 text-sm font-medium text-zinc-700">
+                <Link :href="route('admin.topics.index')" class="inline-flex items-center rounded-md border border-zinc-300 bg-white px-3 py-2 text-sm font-semibold text-zinc-700 shadow-sm transition hover:border-teal-300 hover:text-teal-800">
                     Cancel
                 </Link>
                 <PrimaryButton :class="{ 'opacity-25': form.processing }" :disabled="form.processing">

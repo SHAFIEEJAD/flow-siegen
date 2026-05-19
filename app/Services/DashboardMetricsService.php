@@ -4,6 +4,7 @@ namespace App\Services;
 
 use App\Models\Curriculum;
 use App\Models\Equipment;
+use App\Models\LlmAnalysis;
 use App\Models\Participant;
 use App\Models\ParticipantFeedback;
 use App\Models\QuizAttempt;
@@ -12,6 +13,7 @@ use App\Models\Workshop;
 use App\Models\WorkshopEquipment;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
 class DashboardMetricsService
@@ -27,7 +29,7 @@ class DashboardMetricsService
             ->with(['curricula:id,title,version', 'topics:id,title', 'facilitators:id,name'])
             ->withCount('participants')
             ->get();
-        $feedback = ParticipantFeedback::query()->get();
+        $feedback = $this->feedbackSourceRecords();
         $quizAttempts = QuizAttempt::query()
             ->with('quiz.curriculum:id,title,version')
             ->whereNotNull('score')
@@ -44,10 +46,37 @@ class DashboardMetricsService
         return [
             'kpis' => $this->kpis($workshops, $feedback, $quizAttempts, $equipmentIssues, $now),
             'activity' => $this->activityTimeline($workshops, $feedback, $now),
+            'activityRanges' => $this->activityTimelines($workshops, $feedback, $now),
+            'facilitatorWorkshopRatings' => $this->facilitatorWorkshopRatingTimelines($workshops, $feedback, $now),
             'impact' => $this->educationalImpact($workshops, $feedback, $quizAttempts),
-            'feedbackIntelligence' => $this->feedbackIntelligence($feedback),
+            'feedbackIntelligence' => $this->feedbackIntelligenceMetrics($feedback),
             'operations' => $this->operations($equipmentIssues),
         ];
+    }
+
+    /**
+     * @param  Collection<int, ParticipantFeedback>|null  $feedback
+     * @return array<string, mixed>
+     */
+    public function feedbackIntelligenceMetrics(?Collection $feedback = null): array
+    {
+        return $this->feedbackIntelligence($feedback ?: $this->feedbackSourceRecords());
+    }
+
+    /**
+     * @return Collection<int, ParticipantFeedback>
+     */
+    private function feedbackSourceRecords(): Collection
+    {
+        return ParticipantFeedback::query()
+            ->with([
+                'workshop:id,title,workshop_date,workshop_location',
+                'participant:id,username,email',
+                'dynamicAnswers.feedbackQuestion:id,title',
+            ])
+            ->latest('submitted_at')
+            ->latest()
+            ->get();
     }
 
     /**
@@ -103,10 +132,9 @@ class DashboardMetricsService
      * @param  Collection<int, ParticipantFeedback>  $feedback
      * @return array<string, mixed>
      */
-    private function activityTimeline(Collection $workshops, Collection $feedback, Carbon $now): array
+    private function activityTimeline(Collection $workshops, Collection $feedback, Carbon $now, int $monthCount = 12): array
     {
-        $months = collect(range(11, 0))
-            ->map(fn (int $monthsBack) => $now->copy()->subMonths($monthsBack)->startOfMonth());
+        $months = $this->timelineMonths($now, $monthCount);
 
         return [
             'labels' => $months->map(fn (Carbon $month) => $month->format('M y'))->values(),
@@ -133,6 +161,117 @@ class DashboardMetricsService
                         ->sum(fn (Workshop $workshop) => $this->workshopParticipantTotal($workshop)))->values(),
                 ],
             ],
+        ];
+    }
+
+    /**
+     * @param  Collection<int, Workshop>  $workshops
+     * @param  Collection<int, ParticipantFeedback>  $feedback
+     * @return array<string, array<string, mixed>>
+     */
+    private function activityTimelines(Collection $workshops, Collection $feedback, Carbon $now): array
+    {
+        return collect($this->timelineRangeOptions())
+            ->mapWithKeys(fn (int $monthCount, string $key) => [
+                $key => $this->activityTimeline($workshops, $feedback, $now, $monthCount),
+            ])
+            ->all();
+    }
+
+    /**
+     * @return array<string, int>
+     */
+    private function timelineRangeOptions(): array
+    {
+        return [
+            'annual' => 12,
+            'sixMonths' => 6,
+            'threeMonths' => 3,
+        ];
+    }
+
+    /**
+     * @return Collection<int, Carbon>
+     */
+    private function timelineMonths(Carbon $now, int $monthCount): Collection
+    {
+        return collect(range($monthCount - 1, 0))
+            ->map(fn (int $monthsBack) => $now->copy()->subMonths($monthsBack)->startOfMonth());
+    }
+
+    /**
+     * @param  Collection<int, Workshop>  $workshops
+     * @param  Collection<int, ParticipantFeedback>  $feedback
+     * @return array<string, array<string, mixed>>
+     */
+    private function facilitatorWorkshopRatingTimelines(Collection $workshops, Collection $feedback, Carbon $now): array
+    {
+        return collect($this->timelineRangeOptions())
+            ->mapWithKeys(fn (int $monthCount, string $key) => [
+                $key => $this->facilitatorWorkshopRatingTimeline($workshops, $feedback, $now, $monthCount),
+            ])
+            ->all();
+    }
+
+    /**
+     * @param  Collection<int, Workshop>  $workshops
+     * @param  Collection<int, ParticipantFeedback>  $feedback
+     * @return array<string, mixed>
+     */
+    private function facilitatorWorkshopRatingTimeline(Collection $workshops, Collection $feedback, Carbon $now, int $monthCount): array
+    {
+        $months = $this->timelineMonths($now, $monthCount);
+        $rangeStart = $months->first()->copy()->startOfMonth();
+        $rangeEnd = $now->copy()->endOfMonth();
+        $rangeSeconds = max(1, $rangeStart->diffInSeconds($rangeEnd));
+        $colors = ['#0f766e', '#c2410c', '#2563eb', '#7c3aed', '#be123c', '#4d7c0f', '#0891b2', '#a16207'];
+
+        $series = $workshops
+            ->filter(fn (Workshop $workshop) => $workshop->workshop_date
+                && $workshop->workshop_date->betweenIncluded($rangeStart, $rangeEnd))
+            ->flatMap(function (Workshop $workshop) use ($feedback, $rangeStart, $rangeSeconds) {
+                $rating = $feedback
+                    ->where('workshop_id', $workshop->id)
+                    ->whereNotNull('rating_facilitator')
+                    ->avg('rating_facilitator');
+
+                if ($rating === null) {
+                    return collect();
+                }
+
+                $position = $rangeStart->diffInSeconds($workshop->workshop_date->copy()->startOfDay()) / $rangeSeconds;
+
+                return $workshop->facilitators->map(fn (User $facilitator) => [
+                    'facilitator_id' => $facilitator->id,
+                    'facilitator' => $facilitator->name,
+                    'workshop_id' => $workshop->id,
+                    'workshop' => $workshop->title,
+                    'date' => $workshop->workshop_date->toDateString(),
+                    'rating' => round((float) $rating, 1),
+                    'position' => max(0, min(1, $position)),
+                ]);
+            })
+            ->groupBy('facilitator_id')
+            ->values()
+            ->map(function (Collection $points, int $index) use ($colors) {
+                $orderedPoints = $points
+                    ->sortBy('date')
+                    ->values();
+
+                return [
+                    'facilitator_id' => $orderedPoints->first()['facilitator_id'],
+                    'label' => $orderedPoints->first()['facilitator'],
+                    'color' => $colors[$index % count($colors)],
+                    'latest' => $orderedPoints->last()['rating'],
+                    'points' => $orderedPoints,
+                ];
+            })
+            ->sortBy('label')
+            ->values();
+
+        return [
+            'labels' => $months->map(fn (Carbon $month) => $month->format('M y'))->values(),
+            'series' => $series,
         ];
     }
 
@@ -307,21 +446,13 @@ class DashboardMetricsService
     private function feedbackIntelligence(Collection $feedback): array
     {
         $texts = $feedback->pluck('written_feedback')->filter()->values();
-        $themeKeywords = [
-            'Hands-on activities' => ['hands on', 'hands-on', 'practical', 'activity', 'build', 'try'],
-            'Facilitator friendliness' => ['friendly', 'helpful', 'patient', 'supportive', 'explained'],
-            '3D printer excitement' => ['3d printer', '3d printing', 'printed', 'printer'],
-            'Workshop pacing too fast' => ['too fast', 'fast', 'rushed', 'pace', 'pacing'],
-            'Not enough devices' => ['device', 'devices', 'laptop', 'computer', 'tablet'],
-            'WiFi instability' => ['wifi', 'wi-fi', 'internet', 'connection'],
-            'Clear explanations' => ['clear', 'understand', 'clarity', 'simple'],
-            'More time needed' => ['more time', 'longer', 'short', 'time'],
-        ];
+        $themeKeywords = $this->feedbackThemeKeywords();
 
         $themes = collect($themeKeywords)
-            ->map(fn (array $keywords, string $label) => [
+            ->map(fn (array $config, string $label) => [
                 'label' => $label,
-                'value' => $texts->filter(fn (string $text) => Str::contains(Str::lower($text), $keywords))->count(),
+                'type' => $config['type'],
+                'value' => $texts->filter(fn (string $text) => Str::contains(Str::lower($text), $config['keywords']))->count(),
             ])
             ->filter(fn (array $theme) => $theme['value'] > 0)
             ->sortByDesc('value')
@@ -333,18 +464,346 @@ class DashboardMetricsService
             'negative' => $feedback->filter(fn (ParticipantFeedback $item) => ($item->rating_overall ?? 5) <= 2)->count(),
         ];
 
+        $repeatedStatements = $this->repeatedFeedbackStatements($feedback, $themes);
+
         return [
             'positiveThemes' => $this->themesFor($themes, ['Hands-on activities', 'Facilitator friendliness', '3D printer excitement', 'Clear explanations']),
             'bottlenecks' => $this->themesFor($themes, ['WiFi instability', 'Workshop pacing too fast', 'Not enough devices', 'More time needed']),
-            'tagCloud' => $themes->isNotEmpty() ? $themes->take(10)->values() : collect([
-                ['label' => 'hands-on', 'value' => 3],
-                ['label' => 'pacing', 'value' => 2],
-                ['label' => 'devices', 'value' => 2],
-                ['label' => 'friendly', 'value' => 2],
-                ['label' => '3D printing', 'value' => 2],
+            'tagCloud' => $repeatedStatements->isNotEmpty() ? $repeatedStatements->take(10)->map(fn (array $item) => [
+                'label' => $item['label'],
+                'type' => $item['type'],
+                'value' => $item['value'],
+            ])->values() : collect([
+                ['label' => 'hands-on', 'type' => 'strength', 'value' => 3],
+                ['label' => 'pacing', 'type' => 'complaint', 'value' => 2],
+                ['label' => 'devices', 'type' => 'complaint', 'value' => 2],
+                ['label' => 'friendly', 'type' => 'strength', 'value' => 2],
+                ['label' => '3D printing', 'type' => 'strength', 'value' => 2],
             ]),
+            'repeatedStatements' => $repeatedStatements,
             'sentiment' => $sentiment,
+            'coverage' => [
+                'feedback_count' => $feedback->count(),
+                'workshop_count' => $feedback->pluck('workshop_id')->unique()->count(),
+                'comment_count' => $this->feedbackEvidenceComments($feedback)->count(),
+                'nlp_statement_count' => $this->jsonbAnalysisStatements()->sum('value'),
+            ],
         ];
+    }
+
+    /**
+     * @return array<string, array{type: string, keywords: array<int, string>}>
+     */
+    private function feedbackThemeKeywords(): array
+    {
+        return [
+            'Hands-on activities' => ['type' => 'strength', 'keywords' => ['hands on', 'hands-on', 'practical', 'activity', 'build', 'try']],
+            'Facilitator friendliness' => ['type' => 'strength', 'keywords' => ['friendly', 'helpful', 'patient', 'supportive', 'explained', 'calm', 'hints']],
+            '3D printer excitement' => ['type' => 'strength', 'keywords' => ['3d printer', '3d printing', 'printed', 'printer']],
+            'Clear explanations' => ['type' => 'strength', 'keywords' => ['clear', 'understand', 'clarity', 'simple', 'explained', 'explanations']],
+            'Workshop pacing too fast' => ['type' => 'complaint', 'keywords' => ['too fast', 'fast', 'rushed', 'pace', 'pacing', 'slower']],
+            'Not enough devices' => ['type' => 'complaint', 'keywords' => ['device', 'devices', 'laptop', 'computer', 'tablet']],
+            'WiFi instability' => ['type' => 'complaint', 'keywords' => ['wifi', 'wi-fi', 'internet', 'connection']],
+            'More time needed' => ['type' => 'complaint', 'keywords' => ['more time', 'longer', 'short', 'time']],
+        ];
+    }
+
+    /**
+     * @param  Collection<int, ParticipantFeedback>  $feedback
+     * @param  Collection<int, array{label: string, type: string, value: int}>  $keywordThemes
+     * @return Collection<int, array<string, mixed>>
+     */
+    private function repeatedFeedbackStatements(Collection $feedback, Collection $keywordThemes): Collection
+    {
+        $comments = $this->feedbackEvidenceComments($feedback);
+        $analysisStatements = $this->jsonbAnalysisStatements();
+
+        return $keywordThemes
+            ->concat($analysisStatements)
+            ->groupBy(fn (array $item) => mb_strtolower($item['type'].'|'.$item['label']))
+            ->map(function (Collection $items) use ($comments) {
+                $first = $items->first();
+                $type = $first['type'];
+                $label = $first['label'];
+                $keywords = $this->keywordsForStatement($label);
+                $analysisWorkshopIds = $items
+                    ->flatMap(fn (array $item) => $item['workshop_ids'] ?? [])
+                    ->filter()
+                    ->unique()
+                    ->values();
+
+                $matchedComments = $comments
+                    ->filter(function (array $comment) use ($keywords, $type, $analysisWorkshopIds) {
+                        $textMatches = Str::contains(Str::lower($comment['text']), $keywords);
+                        $workshopMatches = $analysisWorkshopIds->contains($comment['workshop_id']);
+
+                        if (! $textMatches && ! $workshopMatches) {
+                            return false;
+                        }
+
+                        return $textMatches || $comment['sentiment'] === $this->sentimentForStatementType($type);
+                    })
+                    ->values();
+
+                if ($matchedComments->isEmpty() && $analysisWorkshopIds->isNotEmpty()) {
+                    $matchedComments = $comments
+                        ->whereIn('workshop_id', $analysisWorkshopIds->all())
+                        ->filter(fn (array $comment) => $comment['sentiment'] === $this->sentimentForStatementType($type))
+                        ->values();
+                }
+
+                if ($matchedComments->isEmpty() && $analysisWorkshopIds->isNotEmpty()) {
+                    $matchedComments = $comments
+                        ->whereIn('workshop_id', $analysisWorkshopIds->all())
+                        ->values();
+                }
+
+                $value = max((int) $items->sum('value'), $matchedComments->count(), $analysisWorkshopIds->count());
+
+                return [
+                    'label' => $label,
+                    'type' => $type,
+                    'value' => $value,
+                    'source' => $items->pluck('source')->contains('nlp_jsonb') ? 'nlp_jsonb' : 'feedback_text',
+                    'workshops' => $this->workshopsForStatement($matchedComments, $analysisWorkshopIds),
+                ];
+            })
+            ->filter(fn (array $item) => $item['value'] > 0 && count($item['workshops']) > 0)
+            ->sort(fn (array $first, array $second) => [$second['value'], $first['label']] <=> [$first['value'], $second['label']])
+            ->values();
+    }
+
+    /**
+     * @param  Collection<int, ParticipantFeedback>  $feedback
+     * @return Collection<int, array<string, mixed>>
+     */
+    private function feedbackEvidenceComments(Collection $feedback): Collection
+    {
+        return $feedback
+            ->flatMap(function (ParticipantFeedback $item) {
+                $base = [
+                    'feedback_id' => $item->id,
+                    'workshop_id' => $item->workshop_id,
+                    'workshop_title' => $item->workshop?->title ?: 'Unknown workshop',
+                    'workshop_date' => $item->workshop?->workshop_date?->toDateString(),
+                    'participant' => $item->participant?->username ?: 'Participant',
+                    'rating_overall' => $item->rating_overall,
+                    'sentiment' => $this->sentimentForFeedback($item),
+                    'submitted_at' => ($item->submitted_at ?: $item->created_at)?->toDateString(),
+                ];
+
+                $comments = collect();
+
+                if (filled($item->written_feedback)) {
+                    $comments->push([
+                        ...$base,
+                        'id' => "feedback-{$item->id}",
+                        'source' => 'Written feedback',
+                        'text' => $item->written_feedback,
+                    ]);
+                }
+
+                $item->dynamicAnswers
+                    ->filter(fn ($answer) => $answer->is_text && filled($answer->answer_text))
+                    ->each(fn ($answer) => $comments->push([
+                        ...$base,
+                        'id' => "answer-{$answer->id}",
+                        'source' => $answer->feedbackQuestion?->title ?: 'Dynamic answer',
+                        'text' => $answer->answer_text,
+                    ]));
+
+                return $comments;
+            })
+            ->filter(fn (array $comment) => filled($comment['text']) && $comment['workshop_id'])
+            ->values();
+    }
+
+    private function sentimentForFeedback(ParticipantFeedback $feedback): string
+    {
+        if (($feedback->rating_overall ?? 0) >= 4) {
+            return 'positive';
+        }
+
+        if (($feedback->rating_overall ?? 5) <= 2) {
+            return 'negative';
+        }
+
+        return 'neutral';
+    }
+
+    private function sentimentForStatementType(string $type): string
+    {
+        return $type === 'complaint' ? 'negative' : 'positive';
+    }
+
+    /**
+     * @param  Collection<int, array<string, mixed>>  $comments
+     * @param  Collection<int, int>  $analysisWorkshopIds
+     * @return array<int, array<string, mixed>>
+     */
+    private function workshopsForStatement(Collection $comments, Collection $analysisWorkshopIds): array
+    {
+        return $comments
+            ->groupBy('workshop_id')
+            ->map(fn (Collection $items) => [
+                'id' => $items->first()['workshop_id'],
+                'title' => $items->first()['workshop_title'],
+                'date' => $items->first()['workshop_date'],
+                'matched_by_nlp' => $analysisWorkshopIds->contains($items->first()['workshop_id']),
+                'comments' => $items
+                    ->unique('id')
+                    ->map(fn (array $comment) => [
+                        'id' => $comment['id'],
+                        'participant' => $comment['participant'],
+                        'source' => $comment['source'],
+                        'text' => $comment['text'],
+                        'sentiment' => $comment['sentiment'],
+                        'rating_overall' => $comment['rating_overall'],
+                        'submitted_at' => $comment['submitted_at'],
+                    ])
+                    ->values()
+                    ->all(),
+            ])
+            ->sortByDesc(fn (array $workshop) => count($workshop['comments']))
+            ->values()
+            ->all();
+    }
+
+    /**
+     * @return array<int, string>
+     */
+    private function keywordsForStatement(string $label): array
+    {
+        $configured = $this->feedbackThemeKeywords()[$label]['keywords'] ?? null;
+
+        if ($configured) {
+            return $configured;
+        }
+
+        return Str::of($label)
+            ->lower()
+            ->replaceMatches('/[^a-z0-9\s-]/', ' ')
+            ->explode(' ')
+            ->map(fn (string $word) => trim($word))
+            ->filter(fn (string $word) => mb_strlen($word) >= 4 && ! in_array($word, ['workshop', 'participants', 'participant', 'feedback'], true))
+            ->unique()
+            ->values()
+            ->all();
+    }
+
+    /**
+     * @return Collection<int, array{label: string, type: string, value: int, source: string, workshop_ids: array<int, int>}>
+     */
+    private function jsonbAnalysisStatements(): Collection
+    {
+        if (DB::connection()->getDriverName() === 'pgsql') {
+            return $this->postgresJsonbAnalysisStatements();
+        }
+
+        return LlmAnalysis::query()
+            ->where('source_type', 'workshop')
+            ->get(['source_id', 'result_json', 'themes_json', 'problems_json', 'positive_points_json'])
+            ->flatMap(fn (LlmAnalysis $analysis) => $this->analysisStatementRows($analysis))
+            ->groupBy(fn (array $item) => mb_strtolower($item['type'].'|'.$item['label']))
+            ->map(fn (Collection $items) => [
+                'label' => $items->first()['label'],
+                'type' => $items->first()['type'],
+                'value' => $items->count(),
+                'source' => 'nlp_jsonb',
+                'workshop_ids' => $items->pluck('workshop_id')->unique()->values()->all(),
+            ])
+            ->values();
+    }
+
+    /**
+     * @return Collection<int, array{label: string, type: string, value: int, source: string, workshop_ids: array<int, int>}>
+     */
+    private function postgresJsonbAnalysisStatements(): Collection
+    {
+        $sql = <<<'SQL'
+            with statement_rows as (
+                select source_id as workshop_id, 'strength' as type, jsonb_array_elements_text(
+                    case when jsonb_typeof(coalesce(result_json->'positive_points', result_json->'positives', result_json->'helpful_points', result_json->'strengths')) = 'array'
+                        then coalesce(result_json->'positive_points', result_json->'positives', result_json->'helpful_points', result_json->'strengths')
+                        else '[]'::jsonb
+                    end
+                ) as label
+                from llm_analyses
+                where source_type = 'workshop' and result_json is not null
+
+                union all
+
+                select source_id as workshop_id, 'complaint' as type, jsonb_array_elements_text(
+                    case when jsonb_typeof(result_json->'problems') = 'array'
+                        then result_json->'problems'
+                        else '[]'::jsonb
+                    end
+                ) as label
+                from llm_analyses
+                where source_type = 'workshop' and result_json is not null
+
+                union all
+
+                select source_id as workshop_id, 'theme' as type, jsonb_array_elements_text(
+                    case when jsonb_typeof(result_json->'themes') = 'array'
+                        then result_json->'themes'
+                        else '[]'::jsonb
+                    end
+                ) as label
+                from llm_analyses
+                where source_type = 'workshop' and result_json is not null
+            )
+            select initcap(trim(label)) as label,
+                case when type = 'theme' then 'strength' else type end as type,
+                count(*)::int as value,
+                jsonb_agg(distinct workshop_id) as workshop_ids
+            from statement_rows
+            where nullif(trim(label), '') is not null
+            group by 1, 2
+            order by value desc, label asc
+        SQL;
+
+        return collect(DB::select($sql))->map(fn (object $row) => [
+            'label' => (string) $row->label,
+            'type' => (string) $row->type,
+            'value' => (int) $row->value,
+            'source' => 'nlp_jsonb',
+            'workshop_ids' => json_decode((string) $row->workshop_ids, true) ?: [],
+        ]);
+    }
+
+    /**
+     * @return array<int, array{label: string, type: string, workshop_id: int}>
+     */
+    private function analysisStatementRows(LlmAnalysis $analysis): array
+    {
+        $result = $analysis->result_json ?: [];
+        $rows = [];
+
+        foreach (['positive_points', 'positives', 'helpful_points', 'strengths', 'themes'] as $key) {
+            foreach ($this->listValue($result[$key] ?? ($key === 'positive_points' ? $analysis->positive_points_json : null)) as $label) {
+                $rows[] = ['label' => $label, 'type' => 'strength', 'workshop_id' => $analysis->source_id];
+            }
+        }
+
+        foreach ($this->listValue($result['problems'] ?? $analysis->problems_json) as $label) {
+            $rows[] = ['label' => $label, 'type' => 'complaint', 'workshop_id' => $analysis->source_id];
+        }
+
+        return $rows;
+    }
+
+    /**
+     * @return array<int, string>
+     */
+    private function listValue(mixed $value): array
+    {
+        return collect(is_array($value) ? $value : [$value])
+            ->filter(fn ($item) => filled($item) && is_scalar($item))
+            ->map(fn ($item) => trim((string) $item))
+            ->filter()
+            ->values()
+            ->all();
     }
 
     /**

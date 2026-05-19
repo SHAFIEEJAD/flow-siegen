@@ -141,7 +141,7 @@ const submit = () => {
 
                 <div v-if="curriculum.file_url" class="mt-4 rounded-md bg-zinc-50 p-3 text-sm text-zinc-600">
                     Current file:
-                    <a :href="curriculum.file_url" target="_blank" class="font-medium text-teal-700 underline">
+                    <a :href="curriculum.file_url" target="_blank" class="inline-flex items-center rounded-md border border-sky-200 bg-sky-50 px-2.5 py-1.5 text-xs font-semibold text-sky-800 shadow-sm transition hover:border-sky-300 hover:bg-sky-100">
                         {{ curriculum.file_name }}
                     </a>
                 </div>
@@ -166,7 +166,7 @@ const submit = () => {
             </div>
 
             <div class="flex justify-end gap-3 pt-2">
-                <Link :href="route('admin.curricula.index')" class="rounded-md border border-zinc-300 px-3 py-2 text-sm font-medium text-zinc-700">
+                <Link :href="route('admin.curricula.index')" class="inline-flex items-center rounded-md border border-zinc-300 bg-white px-3 py-2 text-sm font-semibold text-zinc-700 shadow-sm transition hover:border-teal-300 hover:text-teal-800">
                     Cancel
                 </Link>
                 <PrimaryButton :class="{ 'opacity-25': form.processing }" :disabled="form.processing">

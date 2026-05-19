@@ -35,10 +35,10 @@ const destroyQuestion = (question) => {
                 <p v-if="quiz.description" class="mt-2 max-w-3xl text-sm text-zinc-600">{{ quiz.description }}</p>
             </div>
             <div class="flex flex-wrap gap-2">
-                <Link :href="route('admin.quizzes.edit', quiz.id)" class="rounded-md border border-zinc-300 px-3 py-2 text-sm font-medium text-zinc-700">
+                <Link :href="route('admin.quizzes.edit', quiz.id)" class="inline-flex items-center rounded-md border border-zinc-300 bg-white px-3 py-2 text-sm font-semibold text-zinc-700 shadow-sm transition hover:border-teal-300 hover:text-teal-800">
                     Edit quiz
                 </Link>
-                <Link :href="route('admin.quizzes.questions.create', quiz.id)" class="rounded-md bg-zinc-900 px-3 py-2 text-sm font-medium text-white">
+                <Link :href="route('admin.quizzes.questions.create', quiz.id)" class="inline-flex items-center rounded-md bg-zinc-900 px-3 py-2 text-sm font-semibold text-white shadow-sm transition hover:bg-zinc-800">
                     Add question
                 </Link>
             </div>
@@ -75,7 +75,7 @@ const destroyQuestion = (question) => {
                     <tr v-for="question in questions" :key="question.id">
                         <td class="px-4 py-3 text-zinc-600">{{ question.order_index }}</td>
                         <td class="px-4 py-3">
-                            <Link :href="route('admin.questions.show', question.id)" class="font-medium text-zinc-950 underline decoration-zinc-300 underline-offset-4">
+                            <Link :href="route('admin.questions.show', question.id)" class="font-semibold text-zinc-950 transition hover:text-teal-800">
                                 {{ question.question_text }}
                             </Link>
                         </td>
@@ -84,13 +84,13 @@ const destroyQuestion = (question) => {
                         <td class="px-4 py-3 text-zinc-600">{{ question.answer_options_count }}</td>
                         <td class="px-4 py-3">
                             <div class="flex justify-end gap-3">
-                                <Link :href="route('admin.questions.show', question.id)" class="font-medium text-teal-700 underline">
+                                <Link :href="route('admin.questions.show', question.id)" class="inline-flex items-center rounded-md border border-sky-200 bg-sky-50 px-2.5 py-1.5 text-xs font-semibold text-sky-800 shadow-sm transition hover:border-sky-300 hover:bg-sky-100">
                                     Open
                                 </Link>
-                                <Link :href="route('admin.questions.edit', question.id)" class="font-medium text-teal-700 underline">
+                                <Link :href="route('admin.questions.edit', question.id)" class="inline-flex items-center rounded-md border border-amber-200 bg-amber-50 px-2.5 py-1.5 text-xs font-semibold text-amber-800 shadow-sm transition hover:border-amber-300 hover:bg-amber-100">
                                     Edit
                                 </Link>
-                                <button type="button" class="font-medium text-red-700 underline" @click="destroyQuestion(question)">
+                                <button type="button" class="inline-flex items-center rounded-md border border-red-200 bg-red-50 px-2.5 py-1.5 text-xs font-semibold text-red-700 shadow-sm transition hover:border-red-300 hover:bg-red-100" @click="destroyQuestion(question)">
                                     Delete
                                 </button>
                             </div>

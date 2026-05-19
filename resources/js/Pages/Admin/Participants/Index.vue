@@ -53,7 +53,7 @@ const formatDate = (value) => value ? new Intl.DateTimeFormat(undefined, {
                             </p>
                         </td>
                         <td class="px-4 py-3">
-                            <Link v-if="row.workshop" :href="route('admin.workshops.edit', row.workshop.id)" class="font-medium text-zinc-950 underline decoration-zinc-300 underline-offset-4 hover:text-teal-800">
+                            <Link v-if="row.workshop" :href="route('admin.workshops.edit', row.workshop.id)" class="font-semibold text-zinc-950 transition hover:text-teal-800">
                                 {{ row.workshop.title }}
                             </Link>
                             <p v-else class="font-medium text-zinc-950">No workshop</p>

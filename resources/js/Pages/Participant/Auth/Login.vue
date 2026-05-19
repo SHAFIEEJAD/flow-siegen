@@ -37,7 +37,7 @@ const submit = () => {
             </h1>
             <p class="mt-2 text-sm text-zinc-600">
                 First time at a FLOW Siegen workshop?
-                <Link :href="route('participant.guest.create')" class="font-medium text-teal-700 underline">
+                <Link :href="route('participant.guest.create')" class="inline-flex items-center rounded-md border border-teal-200 bg-teal-50 px-2.5 py-1.5 text-xs font-semibold text-teal-800 shadow-sm transition hover:border-teal-300 hover:bg-teal-100">
                     Continue as a guest.
                 </Link>
             </p>
@@ -68,7 +68,7 @@ const submit = () => {
             </div>
 
             <div class="mt-6 flex items-center justify-end gap-3">
-                <Link :href="route('login')" class="text-sm font-medium text-zinc-600 underline">
+                <Link :href="route('login')" class="inline-flex items-center rounded-md border border-zinc-200 bg-white px-3 py-2 text-sm font-medium text-zinc-700 shadow-sm transition hover:border-teal-300 hover:text-teal-800">
                     Staff login
                 </Link>
                 <PrimaryButton :class="{ 'opacity-25': form.processing }" :disabled="form.processing">

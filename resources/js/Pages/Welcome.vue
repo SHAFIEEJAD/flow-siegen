@@ -313,27 +313,27 @@ function handleImageError() {
                                     tools and libraries, such as
                                     <a
                                         href="https://forge.laravel.com"
-                                        class="rounded-sm underline hover:text-black focus:outline-none focus-visible:ring-1 focus-visible:ring-[#FF2D20] dark:hover:text-white dark:focus-visible:ring-[#FF2D20]"
+                                        class="rounded-sm font-medium text-teal-700 transition hover:text-teal-900 focus:outline-none focus-visible:ring-1 focus-visible:ring-teal-700 dark:text-teal-300 dark:hover:text-teal-100 dark:focus-visible:ring-teal-300"
                                         >Forge</a
                                     >,
                                     <a
                                         href="https://vapor.laravel.com"
-                                        class="rounded-sm underline hover:text-black focus:outline-none focus-visible:ring-1 focus-visible:ring-[#FF2D20] dark:hover:text-white"
+                                        class="rounded-sm font-medium text-teal-700 transition hover:text-teal-900 focus:outline-none focus-visible:ring-1 focus-visible:ring-teal-700 dark:text-teal-300 dark:hover:text-teal-100"
                                         >Vapor</a
                                     >,
                                     <a
                                         href="https://nova.laravel.com"
-                                        class="rounded-sm underline hover:text-black focus:outline-none focus-visible:ring-1 focus-visible:ring-[#FF2D20] dark:hover:text-white"
+                                        class="rounded-sm font-medium text-teal-700 transition hover:text-teal-900 focus:outline-none focus-visible:ring-1 focus-visible:ring-teal-700 dark:text-teal-300 dark:hover:text-teal-100"
                                         >Nova</a
                                     >,
                                     <a
                                         href="https://envoyer.io"
-                                        class="rounded-sm underline hover:text-black focus:outline-none focus-visible:ring-1 focus-visible:ring-[#FF2D20] dark:hover:text-white"
+                                        class="rounded-sm font-medium text-teal-700 transition hover:text-teal-900 focus:outline-none focus-visible:ring-1 focus-visible:ring-teal-700 dark:text-teal-300 dark:hover:text-teal-100"
                                         >Envoyer</a
                                     >, and
                                     <a
                                         href="https://herd.laravel.com"
-                                        class="rounded-sm underline hover:text-black focus:outline-none focus-visible:ring-1 focus-visible:ring-[#FF2D20] dark:hover:text-white"
+                                        class="rounded-sm font-medium text-teal-700 transition hover:text-teal-900 focus:outline-none focus-visible:ring-1 focus-visible:ring-teal-700 dark:text-teal-300 dark:hover:text-teal-100"
                                         >Herd</a
                                     >
                                     help you take your projects to the next
@@ -341,32 +341,32 @@ function handleImageError() {
                                     libraries like
                                     <a
                                         href="https://laravel.com/docs/billing"
-                                        class="rounded-sm underline hover:text-black focus:outline-none focus-visible:ring-1 focus-visible:ring-[#FF2D20] dark:hover:text-white"
+                                        class="rounded-sm font-medium text-teal-700 transition hover:text-teal-900 focus:outline-none focus-visible:ring-1 focus-visible:ring-teal-700 dark:text-teal-300 dark:hover:text-teal-100"
                                         >Cashier</a
                                     >,
                                     <a
                                         href="https://laravel.com/docs/dusk"
-                                        class="rounded-sm underline hover:text-black focus:outline-none focus-visible:ring-1 focus-visible:ring-[#FF2D20] dark:hover:text-white"
+                                        class="rounded-sm font-medium text-teal-700 transition hover:text-teal-900 focus:outline-none focus-visible:ring-1 focus-visible:ring-teal-700 dark:text-teal-300 dark:hover:text-teal-100"
                                         >Dusk</a
                                     >,
                                     <a
                                         href="https://laravel.com/docs/broadcasting"
-                                        class="rounded-sm underline hover:text-black focus:outline-none focus-visible:ring-1 focus-visible:ring-[#FF2D20] dark:hover:text-white"
+                                        class="rounded-sm font-medium text-teal-700 transition hover:text-teal-900 focus:outline-none focus-visible:ring-1 focus-visible:ring-teal-700 dark:text-teal-300 dark:hover:text-teal-100"
                                         >Echo</a
                                     >,
                                     <a
                                         href="https://laravel.com/docs/horizon"
-                                        class="rounded-sm underline hover:text-black focus:outline-none focus-visible:ring-1 focus-visible:ring-[#FF2D20] dark:hover:text-white"
+                                        class="rounded-sm font-medium text-teal-700 transition hover:text-teal-900 focus:outline-none focus-visible:ring-1 focus-visible:ring-teal-700 dark:text-teal-300 dark:hover:text-teal-100"
                                         >Horizon</a
                                     >,
                                     <a
                                         href="https://laravel.com/docs/sanctum"
-                                        class="rounded-sm underline hover:text-black focus:outline-none focus-visible:ring-1 focus-visible:ring-[#FF2D20] dark:hover:text-white"
+                                        class="rounded-sm font-medium text-teal-700 transition hover:text-teal-900 focus:outline-none focus-visible:ring-1 focus-visible:ring-teal-700 dark:text-teal-300 dark:hover:text-teal-100"
                                         >Sanctum</a
                                     >,
                                     <a
                                         href="https://laravel.com/docs/telescope"
-                                        class="rounded-sm underline hover:text-black focus:outline-none focus-visible:ring-1 focus-visible:ring-[#FF2D20] dark:hover:text-white"
+                                        class="rounded-sm font-medium text-teal-700 transition hover:text-teal-900 focus:outline-none focus-visible:ring-1 focus-visible:ring-teal-700 dark:text-teal-300 dark:hover:text-teal-100"
                                         >Telescope</a
                                     >, and more.
                                 </p>

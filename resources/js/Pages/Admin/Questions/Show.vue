@@ -31,15 +31,15 @@ const destroyOption = (option) => {
         <div class="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
             <div>
                 <p class="text-sm font-medium text-teal-700">
-                    <Link :href="route('admin.quizzes.show', question.quiz.id)" class="underline">{{ question.quiz.title }}</Link>
+                    <Link :href="route('admin.quizzes.show', question.quiz.id)" class="inline-flex rounded-md border border-sky-200 bg-sky-50 px-2.5 py-1 text-xs font-semibold text-sky-800 shadow-sm transition hover:border-sky-300 hover:bg-sky-100">{{ question.quiz.title }}</Link>
                 </p>
                 <h1 class="max-w-4xl text-2xl font-semibold text-zinc-950">{{ question.question_text }}</h1>
             </div>
             <div class="flex flex-wrap gap-2">
-                <Link :href="route('admin.questions.edit', question.id)" class="rounded-md border border-zinc-300 px-3 py-2 text-sm font-medium text-zinc-700">
+                <Link :href="route('admin.questions.edit', question.id)" class="inline-flex items-center rounded-md border border-zinc-300 bg-white px-3 py-2 text-sm font-semibold text-zinc-700 shadow-sm transition hover:border-teal-300 hover:text-teal-800">
                     Edit question
                 </Link>
-                <Link :href="route('admin.questions.answer-options.create', question.id)" class="rounded-md bg-zinc-900 px-3 py-2 text-sm font-medium text-white">
+                <Link :href="route('admin.questions.answer-options.create', question.id)" class="inline-flex items-center rounded-md bg-zinc-900 px-3 py-2 text-sm font-semibold text-white shadow-sm transition hover:bg-zinc-800">
                     Add option
                 </Link>
             </div>
@@ -81,10 +81,10 @@ const destroyOption = (option) => {
                         </td>
                         <td class="px-4 py-3">
                             <div class="flex justify-end gap-3">
-                                <Link :href="route('admin.answer-options.edit', option.id)" class="font-medium text-teal-700 underline">
+                                <Link :href="route('admin.answer-options.edit', option.id)" class="inline-flex items-center rounded-md border border-amber-200 bg-amber-50 px-2.5 py-1.5 text-xs font-semibold text-amber-800 shadow-sm transition hover:border-amber-300 hover:bg-amber-100">
                                     Edit
                                 </Link>
-                                <button type="button" class="font-medium text-red-700 underline" @click="destroyOption(option)">
+                                <button type="button" class="inline-flex items-center rounded-md border border-red-200 bg-red-50 px-2.5 py-1.5 text-xs font-semibold text-red-700 shadow-sm transition hover:border-red-300 hover:bg-red-100" @click="destroyOption(option)">
                                     Delete
                                 </button>
                             </div>

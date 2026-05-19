@@ -43,7 +43,7 @@ const destroy = (item) => {
                 <p class="text-sm font-medium text-teal-700">Inventory</p>
                 <h1 class="text-2xl font-semibold text-zinc-950">Equipment</h1>
             </div>
-            <Link :href="route('admin.equipment.create')" class="w-fit rounded-md bg-zinc-900 px-3 py-2 text-sm font-medium text-white">
+            <Link :href="route('admin.equipment.create')" class="inline-flex w-fit items-center rounded-md bg-zinc-900 px-3 py-2 text-sm font-semibold text-white shadow-sm transition hover:bg-zinc-800">
                 Add equipment
             </Link>
         </div>
@@ -75,10 +75,10 @@ const destroy = (item) => {
                         <td class="px-4 py-3 text-zinc-600">{{ item.last_maintenance_date || '—' }}</td>
                         <td class="px-4 py-3">
                             <div class="flex justify-end gap-3">
-                                <Link :href="route('admin.equipment.edit', item.id)" class="font-medium text-teal-700 underline">
+                                <Link :href="route('admin.equipment.edit', item.id)" class="inline-flex items-center rounded-md border border-amber-200 bg-amber-50 px-2.5 py-1.5 text-xs font-semibold text-amber-800 shadow-sm transition hover:border-amber-300 hover:bg-amber-100">
                                     Edit
                                 </Link>
-                                <button type="button" class="font-medium text-red-700 underline" @click="destroy(item)">
+                                <button type="button" class="inline-flex items-center rounded-md border border-red-200 bg-red-50 px-2.5 py-1.5 text-xs font-semibold text-red-700 shadow-sm transition hover:border-red-300 hover:bg-red-100" @click="destroy(item)">
                                     Delete
                                 </button>
                             </div>

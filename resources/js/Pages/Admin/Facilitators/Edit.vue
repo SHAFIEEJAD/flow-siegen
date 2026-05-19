@@ -201,11 +201,11 @@ const destroy = () => {
             </label>
 
             <div class="flex flex-col gap-3 pt-2 sm:flex-row sm:items-center sm:justify-between">
-                <button type="button" class="w-fit rounded-md border border-red-200 px-3 py-2 text-sm font-medium text-red-700" @click="destroy">
+                <button type="button" class="w-fit rounded-md border border-red-200 bg-red-50 px-3 py-2 text-sm font-semibold text-red-700 shadow-sm transition hover:border-red-300 hover:bg-red-100" @click="destroy">
                     Delete
                 </button>
                 <div class="flex justify-end gap-3">
-                    <Link :href="route('admin.facilitators.index')" class="rounded-md border border-zinc-300 px-3 py-2 text-sm font-medium text-zinc-700">
+                    <Link :href="route('admin.facilitators.index')" class="inline-flex items-center rounded-md border border-zinc-300 bg-white px-3 py-2 text-sm font-semibold text-zinc-700 shadow-sm transition hover:border-teal-300 hover:text-teal-800">
                         Cancel
                     </Link>
                     <PrimaryButton :class="{ 'opacity-25': form.processing }" :disabled="form.processing">

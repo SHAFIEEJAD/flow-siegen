@@ -26,6 +26,16 @@ const tabs = [
 ];
 
 const activeTab = ref('overview');
+const selectedFeedbackStatement = ref(null);
+const activeFeedbackWorkshopId = ref(null);
+const selectedActivityRange = ref('annual');
+const selectedFacilitatorRatingRange = ref('annual');
+
+const timelineOptions = [
+    { key: 'annual', label: 'Annual' },
+    { key: 'sixMonths', label: '6 months' },
+    { key: 'threeMonths', label: '3 months' },
+];
 
 const chartFrame = {
     left: 62,
@@ -35,7 +45,18 @@ const chartFrame = {
     bottom: 282,
 };
 
-const activitySeries = computed(() => props.dashboard.activity.series.map((series, index) => ({
+const selectedActivity = computed(() => props.dashboard.activityRanges?.[selectedActivityRange.value] || props.dashboard.activity);
+const selectedFacilitatorRatings = computed(() => props.dashboard.facilitatorWorkshopRatings?.[selectedFacilitatorRatingRange.value] || { labels: [], series: [] });
+
+const labelGridStyle = computed(() => ({
+    gridTemplateColumns: `repeat(${Math.max(1, selectedActivity.value.labels.length)}, minmax(0, 1fr))`,
+}));
+
+const ratingLabelGridStyle = computed(() => ({
+    gridTemplateColumns: `repeat(${Math.max(1, selectedFacilitatorRatings.value.labels.length)}, minmax(0, 1fr))`,
+}));
+
+const activitySeries = computed(() => selectedActivity.value.series.map((series, index) => ({
     ...series,
     index,
     max: Math.max(1, ...series.values.map((value) => Number(value || 0))),
@@ -105,6 +126,44 @@ const sentimentSegments = computed(() => {
 
 const formatImprovement = (value) => value === null ? 'No paired quizzes yet' : `${Math.round(value) > 0 ? '+' : ''}${Math.round(value)}%`;
 
+const ratingPointPosition = (point) => {
+    const x = chartFrame.left + Number(point.position || 0) * (chartFrame.right - chartFrame.left);
+    const y = chartFrame.bottom - (Number(point.rating || 0) / 5) * (chartFrame.bottom - chartFrame.top);
+
+    return {
+        x: Math.max(chartFrame.left, Math.min(chartFrame.right, x)),
+        y: Math.max(chartFrame.top, Math.min(chartFrame.bottom, y)),
+    };
+};
+
+const ratingLinePoints = (series) => series.points
+    .map((point) => {
+        const position = ratingPointPosition(point);
+
+        return `${position.x},${position.y}`;
+    })
+    .join(' ');
+
+const openFeedbackStatement = (statement) => {
+    selectedFeedbackStatement.value = statement;
+    activeFeedbackWorkshopId.value = statement.workshops?.[0]?.id || null;
+};
+
+const closeFeedbackStatement = () => {
+    selectedFeedbackStatement.value = null;
+    activeFeedbackWorkshopId.value = null;
+};
+
+const activeFeedbackWorkshop = computed(() => {
+    if (!selectedFeedbackStatement.value) {
+        return null;
+    }
+
+    return selectedFeedbackStatement.value.workshops.find((workshop) => workshop.id === activeFeedbackWorkshopId.value)
+        || selectedFeedbackStatement.value.workshops[0]
+        || null;
+});
+
 const resolveIssue = (item) => {
     resolveForm.patch(route('admin.equipment.resolve-issue', item.equipment_id), {
         preserveScroll: true,
@@ -145,8 +204,22 @@ const resolveIssue = (item) => {
             </div>
 
             <div class="space-y-4">
-                <div>
+                <div class="flex flex-wrap items-center justify-between gap-3">
                     <h2 class="text-2xl font-semibold text-zinc-950">Monthly activity overview</h2>
+                    <div class="inline-flex gap-1 rounded-lg border border-zinc-200 bg-white p-1" aria-label="Timeline range">
+                        <button
+                            v-for="option in timelineOptions"
+                            :key="option.key"
+                            type="button"
+                            class="rounded-md px-3 py-1.5 text-sm font-medium transition"
+                            :class="selectedActivityRange === option.key
+                                ? 'bg-zinc-900 text-white'
+                                : 'text-zinc-600 hover:bg-zinc-100 hover:text-zinc-950'"
+                            @click="selectedActivityRange = option.key"
+                        >
+                            {{ option.label }}
+                        </button>
+                    </div>
                 </div>
 
                 <div class="rounded-lg border border-zinc-200 bg-white p-5">
@@ -204,11 +277,97 @@ const resolveIssue = (item) => {
                                 </circle>
                             </g>
                         </svg>
-                        <div class="grid min-w-[900px] grid-cols-12 gap-2 pl-[6.2%] pr-[3%] text-xs text-zinc-500">
-                            <span v-for="label in dashboard.activity.labels" :key="label">{{ label }}</span>
+                        <div class="grid min-w-[900px] gap-2 pl-[6.2%] pr-[3%] text-xs text-zinc-500" :style="labelGridStyle">
+                            <span v-for="label in selectedActivity.labels" :key="label">{{ label }}</span>
                         </div>
                         <p class="mt-3 text-xs text-zinc-500">
                             Each line is scaled to its own peak so workshops, feedback, and participants stay visible together.
+                        </p>
+                    </div>
+                </div>
+            </div>
+
+            <div class="space-y-4">
+                <div class="flex flex-wrap items-center justify-between gap-3">
+                    <h2 class="text-2xl font-semibold text-zinc-950">Facilitator's workshops rating</h2>
+                    <div class="inline-flex gap-1 rounded-lg border border-zinc-200 bg-white p-1" aria-label="Facilitator rating timeline range">
+                        <button
+                            v-for="option in timelineOptions"
+                            :key="option.key"
+                            type="button"
+                            class="rounded-md px-3 py-1.5 text-sm font-medium transition"
+                            :class="selectedFacilitatorRatingRange === option.key
+                                ? 'bg-zinc-900 text-white'
+                                : 'text-zinc-600 hover:bg-zinc-100 hover:text-zinc-950'"
+                            @click="selectedFacilitatorRatingRange = option.key"
+                        >
+                            {{ option.label }}
+                        </button>
+                    </div>
+                </div>
+
+                <div class="rounded-lg border border-zinc-200 bg-white p-5">
+                    <div v-if="selectedFacilitatorRatings.series.length" class="flex flex-wrap gap-4 text-sm">
+                        <span v-for="series in selectedFacilitatorRatings.series" :key="series.facilitator_id" class="flex items-center gap-2 text-zinc-600">
+                            <span class="h-3 w-3 rounded-full" :style="{ backgroundColor: series.color }"></span>
+                            {{ series.label }}
+                            <span class="text-zinc-400">latest {{ series.latest }}/5</span>
+                        </span>
+                    </div>
+                    <p v-else class="text-sm text-zinc-500">No facilitator rating data in this timeline.</p>
+
+                    <div class="mt-6 overflow-x-auto">
+                        <svg viewBox="0 0 1000 320" class="h-80 min-w-[900px] w-full">
+                            <text x="18" y="24" fill="#71717a" font-size="14">Rating</text>
+                            <text x="516" y="318" fill="#71717a" font-size="14" text-anchor="middle">Workshop date</text>
+                            <text x="40" y="47" fill="#a1a1aa" font-size="13">5</text>
+                            <text x="40" y="167" fill="#a1a1aa" font-size="13">2.5</text>
+                            <text x="40" y="287" fill="#a1a1aa" font-size="13">0</text>
+
+                            <line
+                                v-for="y in [chartFrame.top, chartFrame.middle, chartFrame.bottom]"
+                                :key="`rating-grid-${y}`"
+                                :x1="chartFrame.left"
+                                :x2="chartFrame.right"
+                                :y1="y"
+                                :y2="y"
+                                stroke="#e4e4e7"
+                                stroke-width="1"
+                            />
+                            <line :x1="chartFrame.left" :x2="chartFrame.left" :y1="chartFrame.top" :y2="chartFrame.bottom" stroke="#d4d4d8" stroke-width="1" />
+                            <line :x1="chartFrame.left" :x2="chartFrame.right" :y1="chartFrame.bottom" :y2="chartFrame.bottom" stroke="#d4d4d8" stroke-width="1" />
+
+                            <g v-for="series in selectedFacilitatorRatings.series" :key="series.facilitator_id">
+                                <polyline
+                                    v-if="series.points.length > 1"
+                                    :points="ratingLinePoints(series)"
+                                    fill="none"
+                                    :stroke="series.color"
+                                    stroke-width="2.4"
+                                    stroke-linecap="round"
+                                    stroke-linejoin="round"
+                                    vector-effect="non-scaling-stroke"
+                                />
+                                <circle
+                                    v-for="point in series.points"
+                                    :key="`${series.facilitator_id}-${point.workshop_id}`"
+                                    :cx="ratingPointPosition(point).x"
+                                    :cy="ratingPointPosition(point).y"
+                                    r="4"
+                                    fill="white"
+                                    :stroke="series.color"
+                                    stroke-width="2"
+                                    vector-effect="non-scaling-stroke"
+                                >
+                                    <title>{{ `${series.label}: ${point.rating}/5 - ${point.workshop} (${point.date})` }}</title>
+                                </circle>
+                            </g>
+                        </svg>
+                        <div class="grid min-w-[900px] gap-2 pl-[6.2%] pr-[3%] text-xs text-zinc-500" :style="ratingLabelGridStyle">
+                            <span v-for="label in selectedFacilitatorRatings.labels" :key="label">{{ label }}</span>
+                        </div>
+                        <p class="mt-3 text-xs text-zinc-500">
+                            Each point is a workshop's average facilitator rating, repeated for every assigned facilitator.
                         </p>
                     </div>
                 </div>
@@ -322,16 +481,97 @@ const resolveIssue = (item) => {
             </div>
 
             <div class="rounded-lg border border-zinc-200 bg-white p-5">
-                <h3 class="text-base font-semibold text-zinc-950">Repeated strengths and complaints</h3>
+                <div class="flex flex-wrap items-start justify-between gap-3">
+                    <div>
+                        <h3 class="text-base font-semibold text-zinc-950">Repeated strengths and complaints</h3>
+                        <p class="mt-1 text-sm text-zinc-500">
+                            {{ dashboard.feedbackIntelligence.coverage.feedback_count }} feedback records across
+                            {{ dashboard.feedbackIntelligence.coverage.workshop_count }} workshops.
+                        </p>
+                    </div>
+                    <span class="rounded-full bg-zinc-100 px-3 py-1 text-xs font-medium text-zinc-600">
+                        {{ dashboard.feedbackIntelligence.coverage.nlp_statement_count }} NLP statements
+                    </span>
+                </div>
                 <div class="mt-4 flex flex-wrap gap-3">
-                    <span
-                        v-for="tag in dashboard.feedbackIntelligence.tagCloud"
-                        :key="tag.label"
-                        class="rounded-full border border-zinc-200 bg-zinc-50 px-3 py-2 font-medium text-zinc-700"
-                        :class="tag.value >= 3 ? 'text-base' : 'text-sm'"
+                    <button
+                        v-for="tag in dashboard.feedbackIntelligence.repeatedStatements"
+                        :key="`${tag.type}-${tag.label}`"
+                        type="button"
+                        class="rounded-full border px-3 py-2 text-left font-medium transition hover:-translate-y-0.5 hover:shadow-sm"
+                        :class="[
+                            tag.type === 'complaint'
+                                ? 'border-orange-200 bg-orange-50 text-orange-800 hover:border-orange-400'
+                                : 'border-teal-200 bg-teal-50 text-teal-800 hover:border-teal-400',
+                            tag.value >= 3 ? 'text-base' : 'text-sm',
+                        ]"
+                        @click="openFeedbackStatement(tag)"
                     >
                         {{ tag.label }}
-                    </span>
+                        <span class="ml-2 text-xs opacity-70">{{ tag.value }}</span>
+                    </button>
+                    <p v-if="dashboard.feedbackIntelligence.repeatedStatements.length === 0" class="text-sm text-zinc-500">
+                        No repeated feedback statements yet.
+                    </p>
+                </div>
+            </div>
+
+            <div v-if="selectedFeedbackStatement" class="fixed inset-0 z-50 flex items-center justify-center bg-zinc-950/50 p-4" role="dialog" aria-modal="true">
+                <div class="flex max-h-[90vh] w-full max-w-5xl flex-col overflow-hidden rounded-lg bg-white shadow-xl">
+                    <div class="shrink-0 flex items-start justify-between gap-4 border-b border-zinc-200 px-5 py-4">
+                        <div>
+                            <p class="text-xs font-semibold uppercase" :class="selectedFeedbackStatement.type === 'complaint' ? 'text-orange-700' : 'text-teal-700'">
+                                {{ selectedFeedbackStatement.type === 'complaint' ? 'Repeated complaint' : 'Repeated strength' }}
+                            </p>
+                            <h3 class="mt-1 text-xl font-semibold text-zinc-950">{{ selectedFeedbackStatement.label }}</h3>
+                            <p class="mt-1 text-sm text-zinc-500">
+                                {{ selectedFeedbackStatement.value }} matching signals from {{ selectedFeedbackStatement.workshops.length }} workshops.
+                            </p>
+                        </div>
+                        <button type="button" class="rounded-md border border-zinc-300 px-3 py-2 text-sm font-medium text-zinc-700 hover:bg-zinc-50" @click="closeFeedbackStatement">
+                            Close
+                        </button>
+                    </div>
+
+                    <div class="grid min-h-0 flex-1 overflow-hidden lg:grid-cols-[260px,1fr]">
+                        <div class="max-h-64 overflow-y-auto border-b border-zinc-200 p-3 lg:max-h-none lg:border-b-0 lg:border-r">
+                            <button
+                                v-for="workshop in selectedFeedbackStatement.workshops"
+                                :key="workshop.id"
+                                type="button"
+                                class="mb-2 w-full rounded-md px-3 py-2 text-left text-sm transition"
+                                :class="activeFeedbackWorkshopId === workshop.id ? 'bg-zinc-900 text-white' : 'bg-zinc-50 text-zinc-700 hover:bg-zinc-100'"
+                                @click="activeFeedbackWorkshopId = workshop.id"
+                            >
+                                <span class="block font-medium">{{ workshop.title }}</span>
+                                <span class="mt-0.5 block text-xs opacity-75">{{ workshop.date || 'No date' }} - {{ workshop.comments.length }} comments</span>
+                            </button>
+                        </div>
+
+                        <div v-if="activeFeedbackWorkshop" class="min-h-0 overflow-y-auto p-5">
+                            <div class="sticky top-0 z-10 -mx-5 -mt-5 mb-4 border-b border-zinc-200 bg-white px-5 py-4">
+                                <h4 class="text-lg font-semibold text-zinc-950">{{ activeFeedbackWorkshop.title }}</h4>
+                                <p class="text-sm text-zinc-500">
+                                    {{ activeFeedbackWorkshop.date || 'No date recorded' }}
+                                    <span v-if="activeFeedbackWorkshop.matched_by_nlp">- matched in saved NLP JSON</span>
+                                </p>
+                            </div>
+
+                            <div class="space-y-3">
+                                <article v-for="comment in activeFeedbackWorkshop.comments" :key="comment.id" class="rounded-lg border border-zinc-200 bg-zinc-50 p-4">
+                                    <div class="flex flex-wrap items-center gap-2 text-xs text-zinc-500">
+                                        <span class="font-medium text-zinc-700">{{ comment.participant }}</span>
+                                        <span>{{ comment.source }}</span>
+                                        <span v-if="comment.rating_overall">{{ comment.rating_overall }}/5</span>
+                                        <span class="rounded-full px-2 py-0.5" :class="comment.sentiment === 'negative' ? 'bg-orange-100 text-orange-800' : comment.sentiment === 'positive' ? 'bg-teal-100 text-teal-800' : 'bg-zinc-200 text-zinc-700'">
+                                            {{ comment.sentiment }}
+                                        </span>
+                                    </div>
+                                    <p class="mt-2 text-sm leading-6 text-zinc-800">{{ comment.text }}</p>
+                                </article>
+                            </div>
+                        </div>
+                    </div>
                 </div>
             </div>
         </section>
