@@ -14,6 +14,7 @@ use App\Http\Controllers\Admin\ParticipantController;
 use App\Http\Controllers\Admin\QuestionController;
 use App\Http\Controllers\Admin\QuizController;
 use App\Http\Controllers\Admin\ReportController;
+use App\Http\Controllers\Admin\SystemLogController;
 use App\Http\Controllers\Admin\TopicController;
 use App\Http\Controllers\Admin\WorkshopLiveSessionController;
 use App\Http\Controllers\Admin\WorkshopController;
@@ -64,9 +65,12 @@ Route::middleware(['auth:web', 'role:'.User::TYPE_SUPER_ADMIN.','.User::TYPE_FAC
         Route::resource('badges', BadgeController::class)->except('show');
         Route::get('reports', ReportController::class)->name('reports.index');
         Route::post('reports/facilitators/{facilitator}/summary', [ReportController::class, 'facilitatorSummary'])->name('reports.facilitators.summary');
+        Route::post('reports/topics/{topic}/summary', [ReportController::class, 'topicSummary'])->name('reports.topics.summary');
+        Route::post('reports/curricula/{curriculum}/summary', [ReportController::class, 'curriculumSummary'])->name('reports.curricula.summary');
 
         Route::middleware('role:'.User::TYPE_SUPER_ADMIN)->group(function () {
             Route::resource('facilitators', FacilitatorController::class)->except('show');
+            Route::get('system-logs', [SystemLogController::class, 'index'])->name('system-logs.index');
         });
     });
 

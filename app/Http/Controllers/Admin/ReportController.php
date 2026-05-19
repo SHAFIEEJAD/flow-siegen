@@ -11,6 +11,7 @@ use App\Models\User;
 use App\Models\Workshop;
 use App\Services\WorkshopSummaryNlpService;
 use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -29,11 +30,15 @@ class ReportController extends Controller
         ]);
     }
 
-    public function facilitatorSummary(User $facilitator, WorkshopSummaryNlpService $summaryService): JsonResponse
+    public function facilitatorSummary(Request $request, User $facilitator, WorkshopSummaryNlpService $summaryService): JsonResponse
     {
         abort_unless($facilitator->type === User::TYPE_FACILITATOR, 404);
 
         try {
+            if ($request->boolean('force')) {
+                $this->forgetSavedSummary('facilitator', $facilitator->id);
+            }
+
             return response()->json($summaryService->analyzeFacilitator($facilitator));
         } catch (Throwable $exception) {
             report($exception);
@@ -42,6 +47,48 @@ class ReportController extends Controller
                 'message' => $exception->getMessage(),
             ], 502);
         }
+    }
+
+    public function topicSummary(Request $request, Topic $topic, WorkshopSummaryNlpService $summaryService): JsonResponse
+    {
+        try {
+            if ($request->boolean('force')) {
+                $this->forgetSavedSummary('topic', $topic->id);
+            }
+
+            return response()->json($summaryService->analyzeTopic($topic));
+        } catch (Throwable $exception) {
+            report($exception);
+
+            return response()->json([
+                'message' => $exception->getMessage(),
+            ], 502);
+        }
+    }
+
+    public function curriculumSummary(Request $request, Curriculum $curriculum, WorkshopSummaryNlpService $summaryService): JsonResponse
+    {
+        try {
+            if ($request->boolean('force')) {
+                $this->forgetSavedSummary('curriculum', $curriculum->id);
+            }
+
+            return response()->json($summaryService->analyzeCurriculum($curriculum));
+        } catch (Throwable $exception) {
+            report($exception);
+
+            return response()->json([
+                'message' => $exception->getMessage(),
+            ], 502);
+        }
+    }
+
+    private function forgetSavedSummary(string $sourceType, int $sourceId): void
+    {
+        LlmAnalysis::query()
+            ->where('source_type', $sourceType)
+            ->where('source_id', $sourceId)
+            ->delete();
     }
 
     /**
@@ -77,17 +124,7 @@ class ReportController extends Controller
                         ->where('source_type', 'facilitator')
                         ->where('source_id', $facilitator->id)
                         ->exists(),
-                    'workshops' => $workshops
-                        ->map(fn (Workshop $workshop) => [
-                            'id' => $workshop->id,
-                            'title' => $workshop->title,
-                            'status' => $workshop->status,
-                            'workshop_date' => $workshop->workshop_date?->toDateString(),
-                            'participants_count' => (int) ($workshop->actual_participants_count ?: $workshop->participants_count ?: 0),
-                            'feedback_count' => $workshop->participantFeedback->count(),
-                            'summary_saved' => $workshop->llmAnalyses->isNotEmpty(),
-                        ])
-                        ->values(),
+                    'workshops' => $this->workshopRows($workshops),
                 ];
             })
             ->sortByDesc(fn (array $row) => [$row['workshops_count'], $row['feedback_count']])
@@ -103,7 +140,9 @@ class ReportController extends Controller
             ->with([
                 'workshops' => fn ($query) => $query
                     ->withCount('participants')
-                    ->with('participantFeedback'),
+                    ->with(['participantFeedback', 'llmAnalyses'])
+                    ->orderByDesc('workshop_date')
+                    ->orderByDesc('id'),
                 'curricula:id',
                 'facilitators:id',
             ])
@@ -123,6 +162,11 @@ class ReportController extends Controller
                     'feedback_count' => $feedback->count(),
                     'participants_count' => $this->participantTotal($workshops),
                     'workshop_rating' => $this->averageRating($feedback, 'rating_overall'),
+                    'summary_saved' => LlmAnalysis::query()
+                        ->where('source_type', 'topic')
+                        ->where('source_id', $topic->id)
+                        ->exists(),
+                    'workshops' => $this->workshopRows($workshops),
                 ];
             })
             ->sortByDesc(fn (array $row) => [$row['workshops_count'], $row['participants_count']])
@@ -138,7 +182,9 @@ class ReportController extends Controller
             ->with([
                 'workshops' => fn ($query) => $query
                     ->withCount('participants')
-                    ->with('participantFeedback'),
+                    ->with(['participantFeedback', 'llmAnalyses'])
+                    ->orderByDesc('workshop_date')
+                    ->orderByDesc('id'),
                 'topics:id,title',
                 'quizzes.attempts',
             ])
@@ -164,6 +210,11 @@ class ReportController extends Controller
                     'quiz_attempts_count' => $quizScores->count(),
                     'workshop_rating' => $this->averageRating($feedback, 'rating_overall'),
                     'average_quiz_score' => $this->averageQuizScore($quizScores),
+                    'summary_saved' => LlmAnalysis::query()
+                        ->where('source_type', 'curriculum')
+                        ->where('source_id', $curriculum->id)
+                        ->exists(),
+                    'workshops' => $this->workshopRows($workshops),
                 ];
             })
             ->sortByDesc(fn (array $row) => [$row['workshops_count'], $row['feedback_count']])
@@ -179,6 +230,25 @@ class ReportController extends Controller
         return $workshops
             ->flatMap->participantFeedback
             ->unique('id')
+            ->values();
+    }
+
+    /**
+     * @param  Collection<int, Workshop>  $workshops
+     * @return Collection<int, array<string, mixed>>
+     */
+    private function workshopRows(Collection $workshops): Collection
+    {
+        return $workshops
+            ->map(fn (Workshop $workshop) => [
+                'id' => $workshop->id,
+                'title' => $workshop->title,
+                'status' => $workshop->status,
+                'workshop_date' => $workshop->workshop_date?->toDateString(),
+                'participants_count' => (int) ($workshop->actual_participants_count ?: $workshop->participants_count ?: 0),
+                'feedback_count' => $workshop->participantFeedback->count(),
+                'summary_saved' => $workshop->llmAnalyses->isNotEmpty(),
+            ])
             ->values();
     }
 

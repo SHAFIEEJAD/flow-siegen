@@ -16,6 +16,7 @@ const navigation = [
     { label: 'Equipment', href: '/admin/equipment' },
     { label: 'Badges', href: '/admin/badges' },
     { label: 'Reports', href: '/admin/reports' },
+    { label: 'System Logs', href: '/admin/system-logs', requiresSuperAdmin: true },
     { label: 'Staff users', href: '/admin/facilitators', requiresSuperAdmin: true },
 ];
 

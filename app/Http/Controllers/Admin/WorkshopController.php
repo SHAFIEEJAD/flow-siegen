@@ -128,6 +128,7 @@ class WorkshopController extends Controller
 
         $workshop->update($validated['workshop']);
         $this->syncRelations($workshop, $validated, $request->user());
+        $workshop->clearSavedSummary();
 
         return redirect()->route('admin.workshops.index');
     }
@@ -139,11 +140,15 @@ class WorkshopController extends Controller
         return redirect()->route('admin.workshops.index');
     }
 
-    public function summary(Workshop $workshop, WorkshopSummaryNlpService $summaryService): JsonResponse
+    public function summary(Request $request, Workshop $workshop, WorkshopSummaryNlpService $summaryService): JsonResponse
     {
         abort_unless($workshop->status === Workshop::STATUS_FINISHED, 409, 'Workshop summary is available only after the workshop is finished.');
 
         try {
+            if ($request->boolean('force')) {
+                $workshop->clearSavedSummary();
+            }
+
             return response()->json($summaryService->analyze($workshop));
         } catch (Throwable $exception) {
             report($exception);
@@ -360,6 +365,10 @@ class WorkshopController extends Controller
     {
         $previousFacilitatorIds = $workshop->facilitators()
             ->pluck('users.id');
+        $previousTopicIds = $workshop->topics()
+            ->pluck('topics.id');
+        $previousCurriculumIds = $workshop->curricula()
+            ->pluck('curricula.id');
         $existingReflections = $workshop->facilitators()
             ->get()
             ->mapWithKeys(fn (User $facilitator) => [
@@ -384,6 +393,8 @@ class WorkshopController extends Controller
 
         $workshop->topics()->sync($validated['topic_ids']);
         $workshop->curricula()->sync($validated['curriculum_ids']);
+        $this->clearReportSummariesWhenAssignmentsChange('topic', $previousTopicIds, $validated['topic_ids']);
+        $this->clearReportSummariesWhenAssignmentsChange('curriculum', $previousCurriculumIds, $validated['curriculum_ids']);
         $workshop->quizzes()->sync($validated['quiz_ids']);
         $workshop->equipment()->sync($validated['equipment_ids']);
         $workshop->feedbackQuestions()->sync($validated['feedback_question_ids']);
@@ -411,6 +422,30 @@ class WorkshopController extends Controller
         LlmAnalysis::query()
             ->where('source_type', 'facilitator')
             ->whereIn('source_id', $affectedFacilitatorIds)
+            ->delete();
+    }
+
+    private function clearReportSummariesWhenAssignmentsChange(string $sourceType, $previousIds, $currentIds): void
+    {
+        $previous = collect($previousIds)->map(fn ($id) => (int) $id)->sort()->values();
+        $current = collect($currentIds)->map(fn ($id) => (int) $id)->sort()->values();
+
+        if ($previous->all() === $current->all()) {
+            return;
+        }
+
+        $affectedIds = $previous
+            ->merge($current)
+            ->unique()
+            ->values();
+
+        if ($affectedIds->isEmpty()) {
+            return;
+        }
+
+        LlmAnalysis::query()
+            ->where('source_type', $sourceType)
+            ->whereIn('source_id', $affectedIds)
             ->delete();
     }
 

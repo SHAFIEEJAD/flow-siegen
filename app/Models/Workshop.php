@@ -195,7 +195,14 @@ class Workshop extends Model
     public function clearSavedSummary(): void
     {
         $this->llmAnalyses()->delete();
+        $this->clearRelatedReportSummaries();
+    }
+
+    public function clearRelatedReportSummaries(): void
+    {
         $this->clearFacilitatorSummaries();
+        $this->clearTopicSummaries();
+        $this->clearCurriculumSummaries();
     }
 
     public function clearFacilitatorSummaries(): void
@@ -210,6 +217,36 @@ class Workshop extends Model
         LlmAnalysis::query()
             ->where('source_type', 'facilitator')
             ->whereIn('source_id', $facilitatorIds)
+            ->delete();
+    }
+
+    public function clearTopicSummaries(): void
+    {
+        $topicIds = $this->topics()
+            ->pluck('topics.id');
+
+        if ($topicIds->isEmpty()) {
+            return;
+        }
+
+        LlmAnalysis::query()
+            ->where('source_type', 'topic')
+            ->whereIn('source_id', $topicIds)
+            ->delete();
+    }
+
+    public function clearCurriculumSummaries(): void
+    {
+        $curriculumIds = $this->curricula()
+            ->pluck('curricula.id');
+
+        if ($curriculumIds->isEmpty()) {
+            return;
+        }
+
+        LlmAnalysis::query()
+            ->where('source_type', 'curriculum')
+            ->whereIn('source_id', $curriculumIds)
             ->delete();
     }
 }
